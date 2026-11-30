@@ -3,12 +3,19 @@ import { db } from "@/lib/db";
 import { publicMediaUrl } from "@/lib/properties/media";
 import type { CardItem } from "@/lib/properties/format";
 
-type Where = NonNullable<NonNullable<Parameters<typeof db.property.findMany>[0]>["where"]>;
+type Where = NonNullable<
+  NonNullable<Parameters<typeof db.property.findMany>[0]>["where"]
+>;
 
 export type Tx = "FOR_SALE" | "FOR_RENT" | "SHORT_TERM" | "LEASE";
 export type Group = "RESIDENTIAL" | "COMMERCIAL" | "LAND";
 export type SP = Record<string, string | string[] | undefined>;
-export type Fixed = { transactionTypes?: Tx[]; group?: Group };
+export type Fixed = {
+  transactionTypes?: Tx[];
+  group?: Group;
+  postedById?: string;
+  agencyId?: string;
+};
 
 export const PAGE_SIZE = 12;
 
@@ -23,7 +30,8 @@ export type Filters = {
   page: number;
 };
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+const one = (v: string | string[] | undefined) =>
+  (Array.isArray(v) ? v[0] : v) ?? "";
 const num = (v: string) => {
   const t = v.replace(/[^\d]/g, "");
   return t ? Math.min(parseInt(t, 10), 10_000_000_000_000) : null;
@@ -46,34 +54,55 @@ export function parseFilters(sp: SP): Filters {
 
 // Which posters hold a current ID Checked / Address Verified badge
 export async function verifiedMap(userIds: string[]) {
-  const map = new Map<string, { idChecked: boolean; addressVerified: boolean }>();
+  const map = new Map<
+    string,
+    { idChecked: boolean; addressVerified: boolean }
+  >();
   if (userIds.length === 0) return map;
   const rows = await db.verification.findMany({
-    where: { userId: { in: userIds }, status: "VERIFIED", type: { in: ["NIN", "ADDRESS"] } },
+    where: {
+      userId: { in: userIds },
+      status: "VERIFIED",
+      type: { in: ["NIN", "ADDRESS"] },
+    },
     select: { userId: true, type: true, expiresAt: true },
   });
   const now = new Date();
   for (const r of rows) {
-    const cur = map.get(r.userId) ?? { idChecked: false, addressVerified: false };
+    const cur = map.get(r.userId) ?? {
+      idChecked: false,
+      addressVerified: false,
+    };
     if (r.type === "NIN") cur.idChecked = true;
-    if (r.type === "ADDRESS" && (!r.expiresAt || r.expiresAt > now)) cur.addressVerified = true;
+    if (r.type === "ADDRESS" && (!r.expiresAt || r.expiresAt > now))
+      cur.addressVerified = true;
     map.set(r.userId, cur);
   }
   return map;
 }
 
-export async function searchProperties(f: Filters, fixed: Fixed = {}, pageSize = PAGE_SIZE) {
+export async function searchProperties(
+  f: Filters,
+  fixed: Fixed = {},
+  pageSize = PAGE_SIZE,
+) {
   const and: Where[] = [
     { listingStatus: "PUBLISHED" },
     { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
   ];
 
-  if (fixed.transactionTypes?.length) and.push({ transactionType: { in: fixed.transactionTypes } });
+  if (fixed.transactionTypes?.length)
+    and.push({ transactionType: { in: fixed.transactionTypes } });
   if (fixed.group) and.push({ category: { categoryGroup: fixed.group } });
+  if (fixed.postedById) and.push({ postedById: fixed.postedById });
+  if (fixed.agencyId) and.push({ agencyId: fixed.agencyId });
   if (f.category) and.push({ category: { slug: f.category } });
 
   // Every word must match the city, state, area or LGA
-  const words = f.q.split(/[,\s]+/).filter(Boolean).slice(0, 5);
+  const words = f.q
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .slice(0, 5);
   for (const w of words) {
     and.push({
       OR: [
@@ -112,7 +141,9 @@ export async function searchProperties(f: Filters, fixed: Fixed = {}, pageSize =
     }),
   ]);
 
-  const vmap = await verifiedMap(Array.from(new Set(rows.map((r) => r.postedById))));
+  const vmap = await verifiedMap(
+    Array.from(new Set(rows.map((r) => r.postedById))),
+  );
 
   const items: CardItem[] = rows.map((r) => ({
     id: r.id,

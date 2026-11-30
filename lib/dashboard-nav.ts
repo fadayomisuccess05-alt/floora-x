@@ -134,6 +134,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
     Offers: "/dashboard/offers",
+    Settings: "/dashboard/profile",
   },
   AGENCY: {
     Properties: "/dashboard/properties",
@@ -142,6 +143,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
     Offers: "/dashboard/offers",
+    Settings: "/dashboard/profile",
   },
 };
 

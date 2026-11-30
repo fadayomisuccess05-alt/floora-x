@@ -322,11 +322,27 @@ export default async function PropertyPage({
 
           <div className="space-y-3 rounded-2xl border border-navy/10 bg-white p-6">
             <p className="text-sm text-ink/60">Listed by</p>
-            <p className="font-bold text-navy">{p.postedBy.fullName}</p>
-            <p className="text-sm capitalize text-ink/70">
-              {p.postedBy.accountType.toLowerCase()}
-              {p.agency ? ` · ${p.agency.name}` : ""}
+            <p className="font-bold text-navy">
+              {p.postedBy.accountType === "AGENT" ? (
+                <Link
+                  href={`/agents/${p.postedById}`}
+                  className="hover:text-teal hover:underline"
+                >
+                  {p.postedBy.fullName}
+                </Link>
+              ) : (
+                p.postedBy.fullName
+              )}
             </p>
+            <p className="text-sm capitalize text-ink/70">
+                            {p.agency && p.agencyId ? (
+                <>
+                  {" · "}
+                  <Link href={`/agencies/${p.agencyId}`} className="font-semibold text-navy hover:text-teal hover:underline">
+                    {p.agency.name}
+                  </Link>
+                </>
+              ) : null}
             <VerifiedBadges
               idChecked={badges?.idChecked ?? false}
               addressVerified={badges?.addressVerified ?? false}
