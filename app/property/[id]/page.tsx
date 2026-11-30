@@ -16,6 +16,7 @@ import { EnquiryBox } from "@/components/EnquiryBox";
 import { FollowButton } from "@/components/FollowButton";
 import { InspectionBox } from "@/components/InspectionBox";
 import { fmtLagos, lagosMin } from "@/lib/inspections/time";
+import { OfferBox } from "@/components/OfferBox";
 
 const FURNISHING: Record<string, string> = {
   UNFURNISHED: "Unfurnished",
@@ -160,6 +161,27 @@ export default async function PropertyPage({
   const inspectionCost = await getActionCost("REQUEST_INSPECTION");
   const inspectionBalance =
     viewer && inspectionCost > 0 ? await getBalance(viewer.id) : 0;
+
+  const openOffer = viewer
+    ? await db.offer.findFirst({
+        where: {
+          propertyId: p.id,
+          clientId: viewer.id,
+          status: "OPEN",
+          expiresAt: { gt: new Date() },
+        },
+        select: { currentPrice: true, proposedById: true },
+      })
+    : null;
+  const offerMode =
+    enquiryMode === "guest" || enquiryMode === "own" || enquiryMode === "admin"
+      ? enquiryMode
+      : openOffer
+        ? "open"
+        : "ready";
+  const offerText = openOffer
+    ? `${openOffer.proposedById === viewer?.id ? "Your offer" : "Counteroffer from the owner"}: ${formatNaira(Number(openOffer.currentPrice))}${PERIOD_LABEL[p.pricePeriod]}`
+    : undefined;
 
   const similar = (
     await searchProperties(
@@ -351,6 +373,13 @@ export default async function PropertyPage({
               openText={inspectionText}
               cost={inspectionCost}
               balance={inspectionBalance}
+            />
+            <OfferBox
+              propertyId={p.id}
+              mode={offerMode}
+              asking={Number(p.priceNaira)}
+              askingText={`${formatNaira(Number(p.priceNaira))}${PERIOD_LABEL[p.pricePeriod]}`}
+              openText={offerText}
             />
           </div>
         </aside>

@@ -7,16 +7,18 @@ import { DashboardNav } from "./DashboardNav";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const [unreadMessages, unreadNotes, inspectionAsks, creditsOn] = await Promise.all([
+  const mine = { OR: [{ clientId: user.id }, { repId: user.id }] };
+
+  const [unreadMessages, unreadNotes, inspectionAsks, offerAsks, creditsOn] = await Promise.all([
     unreadCount(user.id),
     db.notification.count({ where: { userId: user.id, readAt: null } }),
     // Inspection requests waiting for this person's answer
     db.inspection.count({
-      where: {
-        status: { in: ["PENDING", "RESCHEDULED"] },
-        proposedById: { not: user.id },
-        OR: [{ clientId: user.id }, { repId: user.id }],
-      },
+      where: { status: { in: ["PENDING", "RESCHEDULED"] }, proposedById: { not: user.id }, ...mine },
+    }),
+    // Offers waiting for this person's answer
+    db.offer.count({
+      where: { status: "OPEN", expiresAt: { gt: new Date() }, proposedById: { not: user.id }, ...mine },
     }),
     isEnabled("credits_enabled"),
   ]);
@@ -28,7 +30,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         ? { ...i, badge: unreadNotes }
         : i.label === "Inspections" || i.label === "Inspection Requests"
           ? { ...i, badge: inspectionAsks }
-          : i
+          : i.label === "Offers"
+            ? { ...i, badge: offerAsks }
+            : i
   );
   if (creditsOn && user.accountType !== "ADMIN") {
     const at = nav.findIndex((i) => i.label === "Messages");

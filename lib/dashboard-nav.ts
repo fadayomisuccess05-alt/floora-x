@@ -22,7 +22,7 @@ const items: Record<Role, string[]> = {
     "Saved Properties",
     "Following",
     "Property Alerts",
-    "Enquiries",
+    "Offers",
     "Inspections",
     "Messages",
     "My Transactions",
@@ -34,7 +34,7 @@ const items: Record<Role, string[]> = {
   LANDLORD: [
     "My Properties",
     "Add Property",
-    "Enquiries",
+    "Offers",
     "Inspection Requests",
     "Messages",
     "Agent Collaboration",
@@ -52,7 +52,7 @@ const items: Record<Role, string[]> = {
     "My Network",
     "Messages",
     "Commission Agreements",
-    "Enquiries",
+    "Offers",
     "Inspections",
     "Transactions",
     "Floora-Trust",
@@ -70,7 +70,7 @@ const items: Record<Role, string[]> = {
     "Manage Agents",
     "Assign Properties",
     "Messages",
-    "Enquiries",
+    "Offers",
     "Inspections",
     "Agreements",
     "Transactions",
@@ -117,6 +117,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Inspections: "/dashboard/inspections",
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
+    Offers: "/dashboard/offers",
   },
   LANDLORD: {
     "My Properties": "/dashboard/properties",
@@ -124,6 +125,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     "Inspection Requests": "/dashboard/inspections",
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
+    Offers: "/dashboard/offers",
   },
   AGENT: {
     "My Listings": "/dashboard/properties",
@@ -131,6 +133,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Inspections: "/dashboard/inspections",
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
+    Offers: "/dashboard/offers",
   },
   AGENCY: {
     Properties: "/dashboard/properties",
@@ -138,6 +141,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Inspections: "/dashboard/inspections",
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
+    Offers: "/dashboard/offers",
   },
 };
 

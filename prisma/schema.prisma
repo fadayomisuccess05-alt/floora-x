@@ -181,6 +181,8 @@ model User {
   propertyAlerts    PropertyAlert[]
   inspectionsAsClient Inspection[] @relation("InspectionClient")
   inspectionsAsRep    Inspection[] @relation("InspectionRep")
+  offersAsClient Offer[] @relation("OfferClient")
+  offersAsRep    Offer[] @relation("OfferRep")
 
   @@index([accountType])
 }
@@ -446,6 +448,7 @@ model Property {
   favorites Favorite[]
   conversations Conversation[]
   inspections Inspection[]
+  offers Offer[]
 
   @@index([listingStatus, transactionType, state, city])
   @@index([postedById])
@@ -605,4 +608,61 @@ model Inspection {
   @@index([clientId, status])
   @@index([repId, status])
   @@index([propertyId, clientId])
+}
+
+enum OfferStatus {
+  OPEN
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum OfferEventType {
+  PROPOSED
+  COUNTERED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+
+model Offer {
+  id           String      @id @default(cuid())
+  propertyId   String
+  clientId     String      @db.Uuid
+  repId        String      @db.Uuid
+  askingPrice  BigInt
+  pricePeriod  PricePeriod
+  currentPrice BigInt
+  conditions   String?
+  expiresAt    DateTime
+  proposedById String      @db.Uuid
+  status       OfferStatus @default(OPEN)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  property Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  client   User         @relation("OfferClient", fields: [clientId], references: [id])
+  rep      User         @relation("OfferRep", fields: [repId], references: [id])
+  events   OfferEvent[]
+
+  @@index([clientId, status])
+  @@index([repId, status])
+  @@index([propertyId, clientId])
+  @@index([status, expiresAt])
+}
+
+model OfferEvent {
+  id         String         @id @default(cuid())
+  offerId    String
+  actorId    String?        @db.Uuid
+  type       OfferEventType
+  price      BigInt?
+  conditions String?
+  createdAt  DateTime       @default(now())
+
+  offer Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId, createdAt])
 }
