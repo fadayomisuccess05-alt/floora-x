@@ -108,6 +108,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     "Listing Approvals": "/dashboard/admin/listings",
     Monetization: "/dashboard/admin/monetization",
     Notifications: "/dashboard/notifications",
+    "Floora-Trust": "/dashboard/admin/trust",
   },
   CLIENT: {
     "Browse Properties": "/buy",
@@ -118,6 +119,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
     Offers: "/dashboard/offers",
+    "Floora-Trust": "/dashboard/trust",
   },
   LANDLORD: {
     "My Properties": "/dashboard/properties",
@@ -126,6 +128,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Messages: "/dashboard/messages",
     Notifications: "/dashboard/notifications",
     Offers: "/dashboard/offers",
+    "Floora-Trust": "/dashboard/trust",
   },
   AGENT: {
     "My Listings": "/dashboard/properties",
@@ -135,6 +138,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Notifications: "/dashboard/notifications",
     Offers: "/dashboard/offers",
     Settings: "/dashboard/profile",
+    "Floora-Trust": "/dashboard/trust",
   },
   AGENCY: {
     Properties: "/dashboard/properties",
@@ -144,6 +148,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Notifications: "/dashboard/notifications",
     Offers: "/dashboard/offers",
     Settings: "/dashboard/profile",
+    "Floora-Trust": "/dashboard/trust",
   },
 };
 

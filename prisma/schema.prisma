@@ -183,6 +183,8 @@ model User {
   inspectionsAsRep    Inspection[] @relation("InspectionRep")
   offersAsClient Offer[] @relation("OfferClient")
   offersAsRep    Offer[] @relation("OfferRep")
+  trustAsClient TrustTransaction[] @relation("TrustClient")
+  trustAsPayee  TrustTransaction[] @relation("TrustPayee")
 
   @@index([accountType])
 }
@@ -449,6 +451,7 @@ model Property {
   conversations Conversation[]
   inspections Inspection[]
   offers Offer[]
+  trustTransactions TrustTransaction[]
 
   @@index([listingStatus, transactionType, state, city])
   @@index([postedById])
@@ -665,4 +668,103 @@ model OfferEvent {
   offer Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
 
   @@index([offerId, createdAt])
+}
+
+enum TrustStatus {
+  AWAITING_AGREEMENT
+  AWAITING_PAYMENT
+  FUNDED
+  DISPUTED
+  COMPLETED
+  REFUNDED
+  CANCELLED
+  EXPIRED
+}
+
+model TrustSettings {
+  id                String   @id @default("default")
+  clientFeeBps      Int      @default(100)
+  sellerFeeBps      Int      @default(100)
+  maxAmountNaira    Int      @default(5000000)
+  agreementHours    Int      @default(72)
+  paymentHours      Int      @default(48)
+  confirmationHours Int      @default(72)
+  evidenceDays      Int      @default(3)
+  decisionDays      Int      @default(7)
+  updatedById       String?  @db.Uuid
+  updatedAt         DateTime @updatedAt
+}
+
+model TrustTransaction {
+  id                   String          @id @default(cuid())
+  reference            String          @unique
+  offerId              String?
+  propertyId           String
+  clientId             String          @db.Uuid
+  payeeId              String          @db.Uuid
+  agencyId             String?
+  createdById          String          @db.Uuid
+  transactionType      TransactionType
+  propertyTitle        String
+  protectedAmount      BigInt
+  clientFee            BigInt
+  sellerFee            BigInt
+  clientFeeBps         Int
+  sellerFeeBps         Int
+  clientPays           BigInt
+  payoutAmount         BigInt
+  lineItems            Json
+  conditions           String?
+  agreementText        String
+  expectedCompletionAt DateTime
+  status               TrustStatus     @default(AWAITING_AGREEMENT)
+  agreementDeadline    DateTime
+  paymentDeadline      DateTime?
+  clientAcceptedAt     DateTime?
+  payeeAcceptedAt      DateTime?
+  fundedAt             DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  property Property       @relation(fields: [propertyId], references: [id])
+  client   User           @relation("TrustClient", fields: [clientId], references: [id])
+  payee    User           @relation("TrustPayee", fields: [payeeId], references: [id])
+  fundings TrustFunding[]
+  events   TrustEvent[]
+
+  @@index([clientId, status])
+  @@index([payeeId, status])
+  @@index([status, paymentDeadline])
+  @@index([propertyId])
+  @@index([offerId])
+}
+
+model TrustFunding {
+  id             String        @id @default(cuid())
+  transactionId  String
+  provider       String
+  reference      String        @unique
+  amountNaira    BigInt
+  status         PaymentStatus @default(INITIATED)
+  providerStatus String?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+
+  transaction TrustTransaction @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId])
+}
+
+model TrustEvent {
+  id            String   @id @default(cuid())
+  transactionId String
+  actorId       String?  @db.Uuid
+  type          String
+  note          String?
+  createdAt     DateTime @default(now())
+
+  transaction TrustTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([transactionId, createdAt])
 }
