@@ -335,14 +335,18 @@ export default async function PropertyPage({
               )}
             </p>
             <p className="text-sm capitalize text-ink/70">
-                            {p.agency && p.agencyId ? (
+              {p.agency && p.agencyId ? (
                 <>
                   {" · "}
-                  <Link href={`/agencies/${p.agencyId}`} className="font-semibold text-navy hover:text-teal hover:underline">
+                  <Link
+                    href={`/agencies/${p.agencyId}`}
+                    className="font-semibold text-navy hover:text-teal hover:underline"
+                  >
                     {p.agency.name}
                   </Link>
                 </>
               ) : null}
+            </p>
             <VerifiedBadges
               idChecked={badges?.idChecked ?? false}
               addressVerified={badges?.addressVerified ?? false}
