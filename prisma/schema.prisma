@@ -674,11 +674,12 @@ enum TrustStatus {
   AWAITING_AGREEMENT
   AWAITING_PAYMENT
   FUNDED
+  SETTLING
   DISPUTED
+  EXPIRED
   COMPLETED
   REFUNDED
   CANCELLED
-  EXPIRED
 }
 
 model TrustSettings {
@@ -712,6 +713,10 @@ model TrustTransaction {
   clientFeeBps         Int
   sellerFeeBps         Int
   clientPays           BigInt
+  reminder1At   DateTime?
+  reminder2At   DateTime?
+  windowEndedAt DateTime?
+  settlements   TrustSettlement[]
   payoutAmount         BigInt
   lineItems            Json
   conditions           String?
@@ -732,6 +737,7 @@ model TrustTransaction {
   payee    User           @relation("TrustPayee", fields: [payeeId], references: [id])
   fundings TrustFunding[]
   events   TrustEvent[]
+  
 
   @@index([clientId, status])
   @@index([payeeId, status])
@@ -767,4 +773,30 @@ model TrustEvent {
   transaction TrustTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
   @@index([transactionId, createdAt])
+}
+
+enum SettlementKind {
+  RELEASE
+  REFUND
+  SPLIT
+}
+
+model TrustSettlement {
+  id             String         @id @default(cuid())
+  transactionId  String
+  kind           SettlementKind
+  payoutNaira    BigInt
+  refundNaira    BigInt
+  reference      String         @unique
+  status         PaymentStatus  @default(INITIATED)
+  providerStatus String?
+  reason         String?
+  actorId        String?        @db.Uuid
+  createdAt      DateTime       @default(now())
+  completedAt    DateTime?
+
+  transaction TrustTransaction @relation(fields: [transactionId], references: [id])
+
+  @@index([transactionId])
+  @@index([status, createdAt])
 }

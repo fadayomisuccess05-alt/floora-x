@@ -2,19 +2,9 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { formatNaira } from "@/lib/properties/format";
+import { STATUS_LABEL } from "@/lib/trust/labels";
 import { getProvider } from "@/lib/trust/provider";
 import { TestModeBanner } from "@/components/TestModeBanner";
-
-export const STATUS_LABEL: Record<string, { label: string; cls: string }> = {
-  AWAITING_AGREEMENT: { label: "Awaiting agreement", cls: "bg-amber/20 text-navy" },
-  AWAITING_PAYMENT: { label: "Awaiting payment", cls: "bg-amber/20 text-navy" },
-  FUNDED: { label: "Funds held", cls: "bg-teal/15 text-teal" },
-  DISPUTED: { label: "Disputed", cls: "bg-red-100 text-red-700" },
-  COMPLETED: { label: "Completed", cls: "bg-teal/15 text-teal" },
-  REFUNDED: { label: "Refunded", cls: "bg-navy/10 text-navy" },
-  CANCELLED: { label: "Cancelled", cls: "bg-navy/10 text-navy" },
-  EXPIRED: { label: "Expired", cls: "bg-navy/10 text-navy" },
-};
 
 export default async function TrustListPage() {
   const user = await requireUser();
@@ -30,6 +20,7 @@ export default async function TrustListPage() {
       return (mine ? t.clientAcceptedAt : t.payeeAcceptedAt) ? "Waiting for the other person to accept" : "Your acceptance is needed";
     }
     if (t.status === "AWAITING_PAYMENT") return mine ? "Payment is needed from you" : "Waiting for the client to pay";
+    if (t.status === "FUNDED") return mine ? "Confirm handover when you have received the property" : "Funds are held until the client confirms";
     return "";
   }
 

@@ -3,17 +3,30 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { acceptAgreement, cancelTrustTransaction, startFunding } from "@/app/trust/actions";
+import { cancelAfterPayment, releasePayment } from "@/app/trust/settle-actions";
 
-type Props = { id: string; canAccept: boolean; canPay: boolean; canCancel: boolean; totalText: string };
+type Props = {
+  id: string;
+  canAccept: boolean;
+  canPay: boolean;
+  canCancel: boolean;
+  canRelease: boolean;
+  canCancelFunded: boolean;
+  cancelFundedLabel: string;
+  totalText: string;
+};
 
-export function TrustActions({ id, canAccept, canPay, canCancel, totalText }: Props) {
+type Res = { ok: true; url?: string } | { ok: false; error: string };
+
+export function TrustActions({ id, canAccept, canPay, canCancel, canRelease, canCancelFunded, cancelFundedLabel, totalText }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
 
-  if (!canAccept && !canPay && !canCancel) return null;
+  if (!canAccept && !canPay && !canCancel && !canRelease && !canCancelFunded) return null;
 
-  function run(fn: () => Promise<{ ok: true; url?: string } | { ok: false; error: string }>) {
+  function run(fn: () => Promise<Res>) {
     setError("");
     start(async () => {
       const res = await fn();
@@ -27,7 +40,25 @@ export function TrustActions({ id, canAccept, canPay, canCancel, totalText }: Pr
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {canRelease && (
+        <div className="space-y-3 rounded-xl bg-mist p-4">
+          <label className="flex items-start gap-3 text-sm text-ink">
+            <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+            I have received the property, keys and documents as agreed, and I want to release the payment.
+          </label>
+          <button
+            disabled={pending || !confirmed}
+            onClick={() =>
+              window.confirm("Release the payment to the payee? This cannot be undone.") && run(() => releasePayment(id))
+            }
+            className="rounded-full bg-teal px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+          >
+            Confirm handover and release payment
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-3">
         {canAccept && (
           <button disabled={pending} onClick={() => window.confirm("Accept this agreement?") && run(() => acceptAgreement(id))}
@@ -45,6 +76,15 @@ export function TrustActions({ id, canAccept, canPay, canCancel, totalText }: Pr
           <button disabled={pending} onClick={() => window.confirm("Cancel this transaction?") && run(() => cancelTrustTransaction(id))}
             className="rounded-full border border-red-300 px-6 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
             Cancel
+          </button>
+        )}
+        {canCancelFunded && (
+          <button
+            disabled={pending}
+            onClick={() => window.confirm(`${cancelFundedLabel}? The money is refunded in full, including the Floora-Trust fee.`) && run(() => cancelAfterPayment(id))}
+            className="rounded-full border border-red-300 px-6 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+          >
+            {cancelFundedLabel}
           </button>
         )}
       </div>

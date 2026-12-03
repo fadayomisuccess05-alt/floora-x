@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { formatNaira } from "@/lib/properties/format";
 import { getProvider } from "@/lib/trust/provider";
 import { getTrustSettings } from "@/lib/trust/settings";
-import { STATUS_LABEL } from "../../trust/page";
+import { STATUS_LABEL } from "@/lib/trust/labels";
 import { SettingsForm } from "./SettingsForm";
 
 export default async function AdminTrustPage() {

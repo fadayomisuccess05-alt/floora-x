@@ -4,22 +4,11 @@ import { requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { fmtLagos } from "@/lib/inspections/time";
 import { formatNaira } from "@/lib/properties/format";
+import { EVENT_LABEL, STATUS_LABEL } from "@/lib/trust/labels";
 import { pct } from "@/lib/trust/money";
 import { getProvider } from "@/lib/trust/provider";
 import { TestModeBanner } from "@/components/TestModeBanner";
-import { STATUS_LABEL } from "../page";
 import { TrustActions } from "./TrustActions";
-
-const EVENT_LABEL: Record<string, string> = {
-  CREATED: "Transaction created",
-  ACCEPTED: "Agreement accepted",
-  AGREED: "Both parties agreed",
-  PAYMENT_STARTED: "Payment started",
-  FUNDED: "Payment received and held",
-  CANCELLED: "Cancelled",
-  EXPIRED: "Expired",
-  DUPLICATE_PAYMENT: "Duplicate payment flagged",
-};
 
 export default async function TrustDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
@@ -31,6 +20,7 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
       client: { select: { fullName: true } },
       payee: { select: { fullName: true } },
       events: { orderBy: { createdAt: "asc" } },
+      settlements: { orderBy: { createdAt: "asc" } },
     },
   });
   const isAdmin = user.accountType === "ADMIN";
@@ -47,6 +37,9 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
   });
   const who = (uid: string | null) => (uid === t.clientId ? t.client.fullName : uid === t.payeeId ? t.payee.fullName : "Floora-X");
 
+  const now = Date.now();
+  const pastDate = t.expectedCompletionAt.getTime() < now;
+
   let next = "";
   if (t.status === "AWAITING_AGREEMENT") {
     next = myAccepted || isAdmin ? "Waiting for the other person to accept the agreement." : "Read the agreement below, then accept it.";
@@ -55,8 +48,26 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
       ? `Both sides agreed. Pay ${formatNaira(Number(t.clientPays))}${t.paymentDeadline ? ` before ${fmtLagos(t.paymentDeadline)}` : ""}.`
       : "Both sides agreed. Waiting for the client to pay.";
   } else if (t.status === "FUNDED") {
-    next = "The money is held. Handover confirmation, release and disputes arrive in the next update.";
+    if (iAmClient) {
+      next = pastDate
+        ? "The handover date has passed. If you received what was agreed, confirm below to release the payment. If something is wrong, a dispute option arrives in the next update."
+        : "Your payment is held safely. When you have received the property as agreed, confirm below to release it. You can cancel for a full refund until the handover date.";
+    } else if (iAmPayee) {
+      next = t.windowEndedAt
+        ? "The client's confirmation window has ended. A dispute option arrives in the next update."
+        : "The payment is held. It is released to you when the client confirms the handover. You can cancel at any time, and the client is refunded in full.";
+    } else {
+      next = "The funds are held.";
+    }
+  } else if (t.status === "SETTLING") {
+    next = "The payment is being settled. This page updates when the payment partner confirms.";
+  } else if (t.status === "COMPLETED") {
+    next = "Completed. The payment was released to the payee.";
+  } else if (t.status === "REFUNDED") {
+    next = "The client was refunded in full.";
   }
+
+  const funded = t.status === "FUNDED";
 
   return (
     <div className="space-y-6">
@@ -79,6 +90,9 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
             canAccept={(iAmClient || iAmPayee) && t.status === "AWAITING_AGREEMENT" && !myAccepted}
             canPay={iAmClient && t.status === "AWAITING_PAYMENT"}
             canCancel={(iAmClient || iAmPayee) && (t.status === "AWAITING_AGREEMENT" || t.status === "AWAITING_PAYMENT")}
+            canRelease={iAmClient && funded}
+            canCancelFunded={funded && (iAmPayee || (iAmClient && !pastDate))}
+            cancelFundedLabel={iAmClient ? "Cancel and get a full refund" : "Cancel and refund the client"}
             totalText={formatNaira(Number(t.clientPays))}
           />
         </div>
@@ -103,6 +117,20 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
           </p>
         )}
       </div>
+
+      {t.settlements.length > 0 && (
+        <section className="space-y-2 rounded-2xl border border-navy/10 bg-white p-6 text-sm">
+          <h2 className="text-lg font-bold text-navy">Settlements</h2>
+          {t.settlements.map((x) => (
+            <p key={x.id} className="text-ink/80">
+              {fmtLagos(x.createdAt)} &middot; {x.kind === "RELEASE" ? "Release" : x.kind === "REFUND" ? "Refund" : "Split"} &middot;{" "}
+              {Number(x.payoutNaira) > 0 ? `${formatNaira(Number(x.payoutNaira))} to the payee` : `${formatNaira(Number(x.refundNaira))} to the client`}{" "}
+              &middot; <strong>{x.status === "SUCCESSFUL" ? "Done" : x.status === "FAILED" ? "Failed" : "In progress"}</strong>{" "}
+              <span className="text-xs text-ink/50">({x.reference})</span>
+            </p>
+          ))}
+        </section>
+      )}
 
       <details className="rounded-2xl border border-navy/10 bg-white p-6">
         <summary className="cursor-pointer text-lg font-bold text-navy">Agreement</summary>
