@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { manageListing } from "./manage-actions";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Props = {
   id: string;
@@ -17,9 +18,18 @@ export function ListingActions({ id, status, expired, transactionType, everPubli
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const confirm = useConfirm();
 
-  function run(action: string, confirmText?: string) {
-    if (confirmText && !window.confirm(confirmText)) return;
+  async function run(action: string, confirmText?: string) {
+    if (confirmText) {
+      const ok = await confirm({
+        title: "Confirm action",
+        message: confirmText,
+        confirmLabel: "Confirm",
+        variant: "danger",
+      });
+      if (!ok) return;
+    }
     setError("");
     start(async () => {
       const res = await manageListing(id, action);

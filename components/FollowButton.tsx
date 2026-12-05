@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toggleFollow } from "@/app/follows/actions";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Props = {
   targetType: "AGENT" | "AGENCY";
@@ -20,10 +21,19 @@ export function FollowButton({ targetType, targetId, label, following, loggedIn,
   const [error, setError] = useState("");
   const [needsPoints, setNeedsPoints] = useState(false);
   const [pending, start] = useTransition();
+  const confirm = useConfirm();
 
-  function click() {
+  async function click() {
     if (!loggedIn) return router.push("/login");
-    if (isFollowing && !window.confirm("Unfollow? Points you spent on following are not refunded.")) return;
+    if (isFollowing) {
+      const ok = await confirm({
+        title: "Unfollow?",
+        message: "Unfollow? Points you spent on following are not refunded.",
+        confirmLabel: "Unfollow",
+        variant: "danger",
+      });
+      if (!ok) return;
+    }
     setError("");
     setNeedsPoints(false);
     start(async () => {

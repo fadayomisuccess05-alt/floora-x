@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { setFlag, saveActionPrice, savePackage } from "./actions";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const box =
   "w-full rounded-lg border border-navy/15 bg-white px-3 py-2 text-sm text-navy focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30";
@@ -36,11 +37,27 @@ export function FlagToggle({
   locked: boolean;
 }) {
   const { pending, msg, run } = useSave();
+  const confirm = useConfirm();
 
-  function toggle() {
+  async function toggle() {
     const next = !enabled;
-    if (next && !window.confirm(`Switch ON "${label}"? This affects all users immediately.`)) return;
-    if (!next && !window.confirm(`Switch OFF "${label}"?`)) return;
+    if (next) {
+      const ok = await confirm({
+        title: "Switch ON?",
+        message: `Switch ON "${label}"? This affects all users immediately.`,
+        confirmLabel: "Switch on",
+        variant: "primary",
+      });
+      if (!ok) return;
+    } else {
+      const ok = await confirm({
+        title: "Switch OFF?",
+        message: `Switch OFF "${label}"?`,
+        confirmLabel: "Switch off",
+        variant: "danger",
+      });
+      if (!ok) return;
+    }
     run(() => setFlag(flagKey, next));
   }
 

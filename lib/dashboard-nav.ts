@@ -93,6 +93,7 @@ const items: Record<Role, string[]> = {
     "Disputes",
     "Reviews",
     "Notifications",
+    "Messages",
     "Locations",
     "Reports",
     "Audit Logs",
@@ -104,11 +105,13 @@ export type NavItem = { label: string; href?: string; badge?: number };
 
 const itemLinks: Partial<Record<Role, Record<string, string>>> = {
   ADMIN: {
+    "User Management": "/dashboard/admin/users",
     Verification: "/dashboard/admin/verification",
     "Listing Approvals": "/dashboard/admin/listings",
     Monetization: "/dashboard/admin/monetization",
     Notifications: "/dashboard/notifications",
     "Floora-Trust": "/dashboard/admin/trust",
+    Messages: "/dashboard/admin/messages",
   },
   CLIENT: {
     "Browse Properties": "/buy",

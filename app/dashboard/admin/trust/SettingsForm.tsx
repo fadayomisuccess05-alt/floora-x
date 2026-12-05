@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { saveTrustSettings } from "./action";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type S = {
   clientFeePct: string; sellerFeePct: string; maxAmountNaira: string; agreementHours: string;
@@ -16,6 +17,7 @@ export function SettingsForm({ initial }: { initial: S }) {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
 
   const input = (key: keyof S, label: string, hint?: string) => (
     <label className="block text-sm font-semibold text-navy">
@@ -27,7 +29,13 @@ export function SettingsForm({ initial }: { initial: S }) {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!window.confirm("Save these settings? They apply to new transactions immediately.")) return;
+    const ok = await confirm({
+      title: "Save settings?",
+      message: "Save these settings? They apply to new transactions immediately.",
+      confirmLabel: "Save",
+      variant: "primary",
+    });
+    if (!ok) return;
     setMsg("");
     setError("");
     setBusy(true);

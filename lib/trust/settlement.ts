@@ -106,6 +106,12 @@ export async function settleSettlement(reference: string): Promise<SettleOutcome
       where: { id: t.id, status: "SETTLING" },
       data: { status: toPayee ? "COMPLETED" : "REFUNDED", completedAt: now },
     });
+    if (t.offerId) {
+      await tx.offer.updateMany({
+        where: { id: t.offerId },
+        data: { status: "WITHDRAWN" },
+      });
+    }
     await tx.trustEvent.create({
       data: {
         transactionId: t.id,

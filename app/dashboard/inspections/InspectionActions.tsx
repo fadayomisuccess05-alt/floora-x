@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { respondInspection, cancelInspection, markInspection } from "@/app/inspections/actions";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Props = { id: string; canRespond: boolean; canCancel: boolean; canMark: boolean; min: string };
 type Res = { ok: true } | { ok: false; error: string };
@@ -18,6 +19,7 @@ export function InspectionActions({ id, canRespond, canCancel, canMark, min }: P
   const [when, setWhen] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const confirm = useConfirm();
 
   function run(fn: () => Promise<Res>) {
     setError("");
@@ -62,7 +64,10 @@ export function InspectionActions({ id, canRespond, canCancel, canMark, min }: P
         {canCancel && (
           <button
             disabled={pending}
-            onClick={() => window.confirm("Cancel this inspection?") && run(() => cancelInspection(id))}
+            onClick={async () => {
+              const ok = await confirm({ title: "Cancel inspection?", message: "Cancel this inspection?", confirmLabel: "Cancel", variant: "danger" });
+              if (ok) run(() => cancelInspection(id));
+            }}
             className={`${btn} border-navy/15 text-navy hover:border-red-300`}
           >
             Cancel

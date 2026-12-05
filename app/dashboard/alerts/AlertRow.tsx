@@ -3,11 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toggleAlert, deleteAlert } from "@/app/alerts/actions";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 export function AlertRow({ id, label, active, created }: { id: string; label: string; active: boolean; created: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
+  const confirm = useConfirm();
 
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
     setError("");
@@ -42,7 +44,15 @@ export function AlertRow({ id, label, active, created }: { id: string; label: st
         <button
           type="button"
           disabled={pending}
-          onClick={() => window.confirm("Delete this alert?") && run(() => deleteAlert(id))}
+          onClick={async () => {
+            const ok = await confirm({
+              title: "Delete alert?",
+              message: "Delete this alert?",
+              confirmLabel: "Delete",
+              variant: "danger",
+            });
+            if (ok) run(() => deleteAlert(id));
+          }}
           className="rounded-full border border-red-300 px-4 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
         >
           Delete

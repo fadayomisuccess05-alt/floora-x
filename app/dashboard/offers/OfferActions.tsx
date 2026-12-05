@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { respondOffer, withdrawOffer } from "@/app/offers/actions";
 import { offerRange } from "@/lib/offers/rules";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Props = { id: string; asking: number; canRespond: boolean; canWithdraw: boolean };
 type Res = { ok: true } | { ok: false; error: string };
@@ -20,6 +21,7 @@ export function OfferActions({ id, asking, canRespond, canWithdraw }: Props) {
   const [days, setDays] = useState("3");
   const [conditions, setConditions] = useState("");
   const [error, setError] = useState("");
+  const confirm = useConfirm();
 
   function run(fn: () => Promise<Res>) {
     setError("");
@@ -44,7 +46,10 @@ export function OfferActions({ id, asking, canRespond, canWithdraw }: Props) {
           <>
             <button
               disabled={pending}
-              onClick={() => window.confirm("Accept this offer?") && run(() => respondOffer(id, "ACCEPT"))}
+              onClick={async () => {
+                const ok = await confirm({ title: "Accept offer?", message: "Accept this offer?", confirmLabel: "Accept", variant: "primary" });
+                if (ok) run(() => respondOffer(id, "ACCEPT"));
+              }}
               className={`${btn} border-teal bg-teal text-white`}
             >
               Accept
@@ -54,7 +59,10 @@ export function OfferActions({ id, asking, canRespond, canWithdraw }: Props) {
             </button>
             <button
               disabled={pending}
-              onClick={() => window.confirm("Decline this offer?") && run(() => respondOffer(id, "DECLINE"))}
+              onClick={async () => {
+                const ok = await confirm({ title: "Decline offer?", message: "Decline this offer?", confirmLabel: "Decline", variant: "danger" });
+                if (ok) run(() => respondOffer(id, "DECLINE"));
+              }}
               className={`${btn} border-red-300 text-red-700 hover:bg-red-50`}
             >
               Decline
@@ -64,7 +72,10 @@ export function OfferActions({ id, asking, canRespond, canWithdraw }: Props) {
         {canWithdraw && (
           <button
             disabled={pending}
-            onClick={() => window.confirm("Withdraw this offer?") && run(() => withdrawOffer(id))}
+            onClick={async () => {
+              const ok = await confirm({ title: "Withdraw offer?", message: "Withdraw this offer?", confirmLabel: "Withdraw", variant: "danger" });
+              if (ok) run(() => withdrawOffer(id));
+            }}
             className={`${btn} border-navy/15 text-navy hover:border-red-300`}
           >
             Withdraw
