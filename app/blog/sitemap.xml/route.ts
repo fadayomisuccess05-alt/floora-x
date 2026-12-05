@@ -8,11 +8,11 @@ export async function GET() {
 
   const base = "https://floora-x.vercel.app";
   const staticUrls = [
-    { url: `${base}/blog`, changefreq: "daily", priority: 1.0 },
-    { url: `${base}/buy`, changefreq: "daily", priority: 0.8 },
-    { url: `${base}/rent`, changefreq: "daily", priority: 0.8 },
-    { url: `${base}/agents`, changefreq: "weekly", priority: 0.7 },
-    { url: `${base}/agencies`, changefreq: "weekly", priority: 0.7 },
+    { url: `${base}/blog`, changefreq: "daily", priority: 1.0, lastmod: new Date().toISOString() },
+    { url: `${base}/buy`, changefreq: "daily", priority: 0.8, lastmod: new Date().toISOString() },
+    { url: `${base}/rent`, changefreq: "daily", priority: 0.8, lastmod: new Date().toISOString() },
+    { url: `${base}/agents`, changefreq: "weekly", priority: 0.7, lastmod: new Date().toISOString() },
+    { url: `${base}/agencies`, changefreq: "weekly", priority: 0.7, lastmod: new Date().toISOString() },
   ];
 
   const postUrls = data.posts.nodes.map((p: { slug: string; modified: string }) => ({
