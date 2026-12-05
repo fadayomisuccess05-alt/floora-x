@@ -10,8 +10,7 @@ interface PageProps {
 export async function generateStaticParams() {
   const data = await wpClient.request<{ posts: { nodes: { slug: string }[] } }>(
     GET_ALL_POST_SLUGS,
-    {},
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    {}
   );
   return data.posts.nodes.map((p: { slug: string }) => ({ slug: p.slug }));
 }
@@ -20,8 +19,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const data = await wpClient.request<{ post: WPPost | null }>(
     GET_POST_BY_SLUG,
-    { id: slug, idType: "SLUG" },
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    { id: slug, idType: "SLUG" }
   );
   const post = data.post;
   if (!post) return { title: "Not Found" };

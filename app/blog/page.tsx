@@ -16,8 +16,7 @@ export const metadata: Metadata = {
 async function getInitialPosts() {
   const data = await wpClient.request<{ posts: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: WPPost[] } }>(
     GET_POSTS,
-    { first: POSTS_PER_PAGE },
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    { first: POSTS_PER_PAGE }
   );
   return data.posts;
 }
@@ -25,8 +24,7 @@ async function getInitialPosts() {
 async function getCategories() {
   const data = await wpClient.request<{ categories: { nodes: { id: string; name: string; slug: string; uri: string; count: number }[] } }>(
     GET_CATEGORIES,
-    {},
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    {}
   );
   return data.categories.nodes;
 }
@@ -34,8 +32,7 @@ async function getCategories() {
 async function getTags() {
   const data = await wpClient.request<{ tags: { nodes: { id: string; name: string; slug: string; uri: string; count: number }[] } }>(
     GET_TAGS,
-    {},
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    {}
   );
   return data.tags.nodes;
 }

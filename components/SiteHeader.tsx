@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
-import { getCurrentUser } from "@/lib/auth/session";
+import { useAuth } from "./AuthProvider";
 import { logout } from "@/app/login/actions";
 
 const links = [
@@ -12,9 +15,26 @@ const links = [
   { href: "/agencies", label: "Agencies" },
 ];
 
-export async function SiteHeader() {
-  const user = await getCurrentUser();
-  const initial = user?.fullName?.trim().charAt(0).toUpperCase() ?? "";
+export default function SiteHeader() {
+  const { user, loading } = useAuth();
+  const initial = user?.user_metadata?.full_name?.trim().charAt(0).toUpperCase() ??
+                  user?.email?.trim().charAt(0).toUpperCase() ?? "";
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Close mobile menu when tapping outside it
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent | TouchEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+    };
+  }, [open]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy/10 bg-white/90 backdrop-blur">
@@ -67,17 +87,30 @@ export async function SiteHeader() {
           )}
         </div>
 
-        {/* Mobile menu: no JavaScript needed */}
-        <details className="relative md:hidden">
-          <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-lg border border-navy/15 text-navy [&::-webkit-details-marker]:hidden">
-            <span className="sr-only">Menu</span>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          </summary>
-          <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-navy/10 bg-white p-3 shadow-xl">
+        {/* Mobile menu button */}
+        <button
+          type="button"
+          className="flex h-10 w-10 items-center justify-center rounded-lg border border-navy/15 text-navy md:hidden"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-haspopup="true"
+          aria-label="Menu"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        </button>
+
+        {/* Mobile dropdown */}
+        {open && (
+          <div ref={menuRef} className="absolute right-0 mt-2 w-56 rounded-2xl border border-navy/10 bg-white p-3 shadow-xl md:hidden">
             {links.map((l) => (
-              <Link key={l.href} href={l.href} className="block rounded-lg px-3 py-2 text-sm font-medium text-navy hover:bg-mist">
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                className="block rounded-lg px-3 py-2 text-sm font-medium text-navy hover:bg-mist"
+              >
                 {l.label}
               </Link>
             ))}
@@ -87,7 +120,7 @@ export async function SiteHeader() {
                   <Link href="/dashboard" className="rounded-lg bg-navy px-3 py-2 text-center text-sm font-semibold text-white">
                     Dashboard
                   </Link>
-                  <form action={logout}>
+                  <form action={logout} onClick={() => setOpen(false)}>
                     <button className="w-full rounded-lg px-3 py-2 text-center text-sm font-semibold text-navy hover:bg-mist">
                       Log out
                     </button>
@@ -105,7 +138,7 @@ export async function SiteHeader() {
               )}
             </div>
           </div>
-        </details>
+        )}
       </div>
     </header>
   );

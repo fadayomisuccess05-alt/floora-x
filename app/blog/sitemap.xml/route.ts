@@ -3,8 +3,7 @@ import { wpClient, GET_ALL_POST_SLUGS } from "@/lib/wordpress";
 export async function GET() {
   const data = await wpClient.request<{ posts: { nodes: { slug: string; modified: string }[] } }>(
     GET_ALL_POST_SLUGS,
-    {},
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    {}
   );
 
   const base = "https://floora-x.vercel.app";

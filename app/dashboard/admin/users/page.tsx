@@ -22,7 +22,7 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-navy">User sign-ups</h1>
         <a
           href="/api/admin/users/export"
@@ -32,13 +32,13 @@ export default async function AdminUsersPage() {
         </a>
       </div>
 
-      <p className="text-sm text-ink/60">
+      <div className="text-sm text-ink/60">
         {users.length} total user{users.length === 1 ? "" : "s"}. Sorted newest first.
-      </p>
+      </div>
 
       <div className="overflow-x-auto rounded-2xl border border-navy/10 bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-mist text-left text-xs font-semibold uppercase tracking-wide text-navy/60">
+        <table className="w-full text-sm">
+          <thead className="bg-mist text-left text-xs font-semibold uppercase text-navy/60">
             <tr>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Email</th>
@@ -57,31 +57,27 @@ export default async function AdminUsersPage() {
                 <td className="px-4 py-3 text-ink/70">{u.phone ?? "—"}</td>
                 <td className="px-4 py-3 text-ink/70">{roleLabel[u.accountType]}</td>
                 <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      u.accountStatus === "ACTIVE"
-                        ? "bg-teal/15 text-teal"
-                        : "bg-navy/5 text-navy/60"
-                    }`}
-                  >
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    u.accountStatus === "ACTIVE" ? "bg-teal/15 text-teal" : "bg-navy/5 text-navy/60"
+                  }`}>
                     {u.accountStatus}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-ink/70">
                   {u.createdAt.toLocaleDateString("en-NG", {
-                    year: "numeric",
                     month: "short",
-                    day: "numeric",
+                    day: "2-digit",
+                    year: "numeric",
+                    timeZone: "Africa/Lagos"
                   })}
                 </td>
                 <td className="px-4 py-3 text-ink/70">
-                  {u.lastLoginAt
-                    ? u.lastLoginAt.toLocaleDateString("en-NG", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })
-                    : "Never"}
+                  {u.lastLoginAt ? u.lastLoginAt.toLocaleDateString("en-NG", {
+                    month: "short",
+                    day: "2-digit",
+                    year: "numeric",
+                    timeZone: "Africa/Lagos"
+                  }) : "Never"}
                 </td>
               </tr>
             ))}
