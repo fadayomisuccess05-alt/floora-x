@@ -9,6 +9,7 @@ import { logout } from "@/app/login/actions";
 const links = [
   { href: "/buy", label: "Buy" },
   { href: "/rent", label: "Rent" },
+  { href: "/shortlet", label: "Shortlet" },
   { href: "/commercial", label: "Commercial" },
   { href: "/land", label: "Land" },
   { href: "/agents", label: "Agents" },
