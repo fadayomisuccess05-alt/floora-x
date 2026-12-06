@@ -93,7 +93,7 @@ export default async function BlogPostPage({ params }: PageProps) {
   const data = await wpClient.request<{ post: WPPost | null }>(
     GET_POST_BY_SLUG,
     { id: slug, idType: "SLUG" },
-    { next: { tags: ["blog"], revalidate: 3600 } }
+    { next: { tags: ["blog"], revalidate: 3600 } } as any
   );
   const post = data.post;
   if (!post) notFound();
