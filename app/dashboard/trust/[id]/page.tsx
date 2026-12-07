@@ -20,7 +20,6 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
       client: { select: { fullName: true } },
       payee: { select: { fullName: true } },
       events: { orderBy: { createdAt: "asc" } },
-      settlements: { orderBy: { createdAt: "asc" } },
     },
   });
   const isAdmin = user.accountType === "ADMIN";
@@ -117,20 +116,6 @@ export default async function TrustDetailPage({ params }: { params: Promise<{ id
           </p>
         )}
       </div>
-
-      {t.settlements.length > 0 && (
-        <section className="space-y-2 rounded-2xl border border-navy/10 bg-white p-6 text-sm">
-          <h2 className="text-lg font-bold text-navy">Settlements</h2>
-          {t.settlements.map((x) => (
-            <p key={x.id} className="text-ink/80">
-              {fmtLagos(x.createdAt)} &middot; {x.kind === "RELEASE" ? "Release" : x.kind === "REFUND" ? "Refund" : "Split"} &middot;{" "}
-              {Number(x.payoutNaira) > 0 ? `${formatNaira(Number(x.payoutNaira))} to the payee` : `${formatNaira(Number(x.refundNaira))} to the client`}{" "}
-              &middot; <strong>{x.status === "SUCCESSFUL" ? "Done" : x.status === "FAILED" ? "Failed" : "In progress"}</strong>{" "}
-              <span className="text-xs text-ink/50">({x.reference})</span>
-            </p>
-          ))}
-        </section>
-      )}
 
       <details className="rounded-2xl border border-navy/10 bg-white p-6">
         <summary className="cursor-pointer text-lg font-bold text-navy">Agreement</summary>
