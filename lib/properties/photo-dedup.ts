@@ -1,5 +1,3 @@
-"use server";
-
 import sharp from "sharp";
 import { createAdminClient, PROPERTY_BUCKET } from "@/lib/supabase/admin";
 import { db } from "@/lib/db";
