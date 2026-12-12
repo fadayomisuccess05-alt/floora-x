@@ -6,12 +6,20 @@ import { formatDate } from "@/lib/blog";
 export default async function AdminBlogPage() {
   await requireUser(["ADMIN"]);
 
-  let posts: Awaited<ReturnType<typeof db.blogPost.findMany>> = [];
+  let posts: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    status: string;
+    category: { id: string; name: string } | null;
+    author: { fullName: string } | null;
+    createdAt: Date;
+  }> = [];
   try {
     posts = await db.blogPost.findMany({
       orderBy: { createdAt: "desc" },
       include: { author: { select: { fullName: true } }, category: true },
-    });
+    }) as typeof posts;
   } catch {
     // tables may not exist yet
   }

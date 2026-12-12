@@ -58,6 +58,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             id: user.id,
             name: user.fullName,
             email: user.email,
+            fullName: user.fullName,
             accountType: user.accountType,
           };
         } catch (dbError) {
@@ -81,25 +82,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id;
+        // User.id is optional in @auth/core's base type; only assign when present
+        if (user.id) token.id = user.id;
         token.name = user.fullName;
+        token.fullName = user.fullName;
         token.email = user.email;
         token.accountType = user.accountType;
-        token.emailVerified = user.emailVerified;
       }
       return token;
     },
 
     async session({ session, token }) {
-      // Pass through emailVerified from user record
       if (session.user) {
+        // Fall back to the existing session user values where the token
+        // may be undefined — AdapterUser requires non-null email/image.
         session.user = {
           ...session.user,
-          id: token.id as string,
-          name: token.name as string,
-          email: token.email as string,
-          accountType: token.accountType as string,
-          emailVerified: token.emailVerified,
+          id: token.id,
+          name: token.name ?? session.user.name,
+          email: token.email ?? session.user.email,
+          image: token.picture ?? session.user.image,
+          fullName: token.fullName,
+          accountType: token.accountType,
         };
       }
       return session;

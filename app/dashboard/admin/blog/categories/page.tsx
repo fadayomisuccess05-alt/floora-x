@@ -6,12 +6,19 @@ import { BlogCategoryEditor } from "./CategoryEditor";
 export default async function AdminBlogCategoriesPage() {
   await requireUser(["ADMIN"]);
 
-  let categories: Awaited<ReturnType<typeof db.blogCategory.findMany>> = [];
+  let categories: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    color: string | null;
+    createdAt: Date;
+    _count: { posts: number };
+  }> = [];
   try {
     categories = await db.blogCategory.findMany({
       orderBy: { name: "asc" },
       include: { _count: { select: { posts: true } } },
-    });
+    }) as typeof categories;
   } catch {
     // tables may not exist yet
   }
