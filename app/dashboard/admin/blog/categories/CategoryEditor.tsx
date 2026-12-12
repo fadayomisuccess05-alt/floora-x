@@ -19,7 +19,6 @@ export function BlogCategoryEditor({
   const isNew = !category;
 
   async function handleSubmit(formData: FormData) {
-    "use server";
     if (isNew) {
       await createBlogCategory(null, formData);
     } else {
@@ -29,7 +28,6 @@ export function BlogCategoryEditor({
   }
 
   async function handleDelete() {
-    "use server";
     if (category) {
       await deleteBlogCategory(category.id);
       redirect("/dashboard/admin/blog/categories");

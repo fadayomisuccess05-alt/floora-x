@@ -5,14 +5,13 @@
 import { signIn, signOut } from "@/app/api/auth/[...nextauth]/route";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-
-type FormState = { error?: string } | undefined;
+import type { FormState } from "@/lib/auth/types";
 
 export async function login(_prev: FormState, formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
 
-  if (!email || !password) return { error: "Enter your email and password." };
+  if (!email || !password) return { error: "Enter your email and password.", fieldErrors: { email: ["Enter your email and password."] } };
 
   try {
     await signIn("credentials", {
@@ -20,6 +19,7 @@ export async function login(_prev: FormState, formData: FormData) {
       password,
       redirectTo: "/dashboard",
     });
+    return { error: undefined, fieldErrors: undefined };
   } catch (error) {
     // NextAuth v5: auth failures and successful redirects BOTH throw.
     // AuthError (incl. CredentialsSignin) → show friendly message.

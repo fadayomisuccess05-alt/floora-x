@@ -26,7 +26,14 @@ function EyeOffIcon({ className = "h-5 w-5" }: { className?: string }) {
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
-    (prev, formData) => resetPassword(prev, new FormData([...Array.from(formData.entries()), ["token", token]])),
+    async (prev, formData) => {
+      const fd = new FormData();
+      for (const [key, value] of formData.entries()) {
+        fd.append(key, value);
+      }
+      fd.append("token", token);
+      return resetPassword(prev, fd);
+    },
     { error: undefined, fieldErrors: undefined }
   );
   const [showPassword, setShowPassword] = useState(false);

@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { sendPasswordResetEmail } from "@/lib/email/sender";
 import crypto from "crypto";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -20,7 +21,7 @@ export async function createPasswordResetToken(email: string): Promise<{ success
   // Check if user exists
   const user = await db.user.findUnique({
     where: { email },
-    select: { id: true, fullName: true, email: true },
+    select: { id: true, fullName: true, email: true, accountStatus: true },
   });
 
   if (!user) {
@@ -73,7 +74,7 @@ export async function createPasswordResetToken(email: string): Promise<{ success
  * Validate and return the user for a password reset token
  */
 export async function verifyPasswordResetToken(token: string): Promise<{
-  user: { id: string; email: string; fullName: string } | null;
+  user?: { id: string; email: string; fullName: string };
   error?: string;
 } | null> {
   const now = new Date();
@@ -133,7 +134,7 @@ export async function resetPasswordWithToken(
     return { success: false, error: result.error };
   }
 
-  const user = result.user;
+  const user = result.user!;
 
   // Hash new password
   const bcrypt = (await import("bcryptjs")).default;

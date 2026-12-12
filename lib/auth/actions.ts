@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { createPasswordResetToken, resetPasswordWithToken } from "./password-reset";
-import { auth } from "@/app/api/auth/[...nextauth]/route";
 
 type FormState = { error?: string; success?: boolean; fieldErrors?: Record<string, string[] | undefined> } | undefined;
 
@@ -59,7 +58,7 @@ export async function requestPasswordReset(prev: FormState, formData: FormData):
   const parsed = schema.safeParse(email);
 
   if (!parsed.success) {
-    return { error: parsed.error.errors[0].message };
+    return { error: parsed.error.issues[0].message };
   }
 
   const result = await createPasswordResetToken(parsed.data);
@@ -69,12 +68,4 @@ export async function requestPasswordReset(prev: FormState, formData: FormData):
   }
 
   return { success: true };
-}
-
-export async function logout() {
-  const session = await auth();
-  if (session) {
-    await (session as any).signOut();
-  }
-  redirect("/");
 }

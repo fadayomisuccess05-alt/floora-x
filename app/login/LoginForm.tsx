@@ -25,7 +25,7 @@ function EyeOffIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 export function LoginForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(login, { error: undefined, fieldErrors: undefined });
+  const [state, action, pending] = useActionState<FormState, FormData>(async (prev, formData) => login(prev, formData), { error: undefined, fieldErrors: undefined });
   const [showPassword, setShowPassword] = useState(false);
 
   return (

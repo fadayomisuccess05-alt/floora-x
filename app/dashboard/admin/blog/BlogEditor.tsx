@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { createBlogPost, updateBlogPost, deleteBlogPost } from "./actions";
 import { redirect } from "next/navigation";
@@ -29,7 +31,6 @@ export function BlogEditor({
   const isNew = !post;
 
   async function handleSubmit(formData: FormData) {
-    "use server";
     // Determine if new from a hidden field to avoid closure issues
     const isNewPost = formData.get("isNew") === "true";
     const postId = formData.get("postId") as string | null;
@@ -43,7 +44,6 @@ export function BlogEditor({
   }
 
   async function handleDelete(formData: FormData) {
-    "use server";
     const postId = formData.get("postId") as string | null;
     if (postId) {
       await deleteBlogPost(postId);
