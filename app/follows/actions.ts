@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { InsufficientPointsError, getActionCost, spendInTx } from "@/lib/points/wallet";
 

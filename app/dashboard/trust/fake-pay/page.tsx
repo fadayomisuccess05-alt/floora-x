@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { formatNaira } from "@/lib/properties/format";
 import { getProvider } from "@/lib/trust/provider";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { AlertRow } from "./AlertRow";
 

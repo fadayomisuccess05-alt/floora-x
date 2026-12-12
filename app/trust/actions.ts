@@ -3,7 +3,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { isEnabled } from "@/lib/flags";
 import { notify } from "@/lib/notifications";

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { PropertyGrid } from "./PropertyGrid";
 import { SaveSearchButton } from "./SaveSearchButton";
 import { parseFilters, searchProperties, type Fixed, type SP } from "@/lib/properties/queries";

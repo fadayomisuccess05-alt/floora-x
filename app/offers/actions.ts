@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { notify } from "@/lib/notifications";
 import { formatNaira, PERIOD_LABEL } from "@/lib/properties/format";

@@ -44,12 +44,13 @@ export function Logo({
   showWordmark = true,
   className = "",
 }: LogoProps) {
+  const isMarkOnly = className.includes("h-6 w-6") || className.includes("mark-only");
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
-      <LogoMark variant={variant} />
-      {showWordmark && (
+      <LogoMark variant={variant} className={isMarkOnly ? className : "h-9 w-9"} />
+      {showWordmark && !isMarkOnly && (
         <span
-          className={`font-display text-xl font-bold tracking-tight ${
+          className={`font-display text-xl font-bold tracking-tight whitespace-nowrap ${
             variant === "light" ? "text-navy" : "text-white"
           }`}
         >

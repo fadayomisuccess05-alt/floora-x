@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import Link from "next/link";
 

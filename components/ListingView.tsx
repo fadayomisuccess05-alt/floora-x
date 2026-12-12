@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { PropertyCard } from "./PropertyCard";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { SaveSearchButton } from "./SaveSearchButton";
 import {
   parseFilters,

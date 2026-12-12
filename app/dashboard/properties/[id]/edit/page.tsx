@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { getLimits } from "@/lib/entitlements";
 import { uploadCap } from "@/lib/properties/schema";

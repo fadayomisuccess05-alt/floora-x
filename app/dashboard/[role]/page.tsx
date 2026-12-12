@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { roleSlug, roleLabel } from "@/lib/dashboard-nav";
 
 export default async function RoleDashboard({ params }: { params: Promise<{ role: string }> }) {

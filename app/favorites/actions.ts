@@ -1,6 +1,6 @@
 "use server";
 
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 
 type Result = { ok: true; saved: boolean } | { ok: false; needsLogin?: boolean; error: string };

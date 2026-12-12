@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { fmtLagos } from "@/lib/inspections/time";
 import { OFFER_EVENT_LABEL } from "@/lib/offers/rules";

@@ -1,16 +1,5 @@
 import { Metadata } from "next";
-import {
-  wpClient,
-  GET_POSTS,
-  GET_CATEGORIES,
-  GET_TAGS,
-  formatDate,
-  WPPost,
-  WPCategory,
-  WPTag,
-} from "@/lib/wordpress";
-
-const POSTS_PER_PAGE = 10;
+import { formatDate, makeExcerpt, getPublishedPosts, getCategoriesWithCounts } from "@/lib/blog";
 
 export const metadata: Metadata = {
   title: "Blog | Floora-X",
@@ -24,98 +13,28 @@ export const metadata: Metadata = {
   },
 };
 
-async function getInitialPosts() {
-  const data = await wpClient.request<{
-    posts: {
-      pageInfo: { hasNextPage: boolean; endCursor: string | null };
-      nodes: WPPost[];
-    };
-  }>(GET_POSTS, { first: POSTS_PER_PAGE } as any);
-  return data.posts;
-}
+const POSTS_PER_PAGE = 10;
 
-async function getCategories() {
-  const data = await wpClient.request<{
-    categories: {
-      nodes: {
-        id: string;
-        name: string;
-        slug: string;
-        uri: string;
-        count: number;
-      }[];
-    };
-  }>(GET_CATEGORIES, {} as any);
-  return data.categories.nodes;
-}
+export default async function BlogIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; search?: string; page?: string }>;
+}) {
+  const params = await searchParams;
+  const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
-async function getTags() {
-  const data = await wpClient.request<{
-    tags: {
-      nodes: {
-        id: string;
-        name: string;
-        slug: string;
-        uri: string;
-        count: number;
-      }[];
-    };
-  }>(GET_TAGS, {} as any);
-  return data.tags.nodes;
-}
-
-function PostCard({ post }: { post: WPPost }) {
-  const img = post.featuredImage?.node?.sourceUrl;
-  const alt = post.featuredImage?.node?.altText || post.title;
-  const cat = post.categories.nodes[0];
-
-  return (
-    <article className="flex flex-col h-full rounded-2xl border border-navy/10 bg-white overflow-hidden transition hover:border-teal hover:shadow-lg">
-      {img && (
-        <a
-          href={`/blog/${post.slug}`}
-          className="relative aspect-video overflow-hidden"
-        >
-          <img
-            src={img}
-            alt={alt}
-            className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-            loading="lazy"
-          />
-        </a>
-      )}
-      <div className="flex-1 flex flex-col p-5 space-y-3">
-        {cat && (
-          <a
-            href={`/blog?category=${cat.slug}`}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline"
-          >
-            {cat.name}
-          </a>
-        )}
-        <h2 className="font-bold text-navy line-clamp-2">
-          <a href={`/blog/${post.slug}`} className="hover:text-teal transition">
-            {post.title}
-          </a>
-        </h2>
-        <p className="text-ink/70 line-clamp-3 text-sm flex-1">
-          {post.excerpt.replace(/<[^>]*>/g, "")}
-        </p>
-        <div className="flex items-center justify-between text-xs text-ink/50 pt-2 border-t border-navy/5">
-          <time dateTime={post.date}>{formatDate(post.date)}</time>
-          <span>· {post.author.node.name}</span>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-export default async function BlogIndexPage() {
-  const [postsData, categories, tags] = await Promise.all([
-    getInitialPosts(),
-    getCategories(),
-    getTags(),
-  ]);
+  let posts: Awaited<ReturnType<typeof getPublishedPosts>> = [];
+  let categories: Awaited<ReturnType<typeof getCategoriesWithCounts>> = [];
+  try {
+    [posts, categories] = await Promise.all([
+      getPublishedPosts({ take: POSTS_PER_PAGE * page, categorySlug: params.category, search: params.search }),
+      getCategoriesWithCounts(),
+    ]);
+  } catch {
+    // DB may not have blog tables before migration — show empty state
+  }
+  const visible = posts.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE);
+  const hasNext = posts.length > page * POSTS_PER_PAGE;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 space-y-10">
@@ -125,41 +44,94 @@ export default async function BlogIndexPage() {
           Real estate insights, market trends, and practical guides for anyone
           buying, renting, listing, or working in Nigerian property.
         </p>
+        <form action="/blog" method="GET" className="flex max-w-md gap-2">
+          {params.category && <input type="hidden" name="category" value={params.category} />}
+          <input
+            name="search"
+            defaultValue={params.search ?? ""}
+            placeholder="Search articles..."
+            className="flex-1 rounded-full border border-navy/15 px-4 py-2 text-sm focus:border-teal focus:outline-none"
+          />
+          <button type="submit" className="rounded-full bg-navy px-4 py-2 text-sm font-semibold text-white">Search</button>
+        </form>
       </header>
 
-      {(categories.length > 0 || tags.length > 0) && (
+      {categories.length > 0 && (
         <nav className="flex flex-wrap gap-2" aria-label="Blog filters">
-          {categories.map((c: WPCategory) => (
+          <a
+            href="/blog"
+            className={`rounded-full border px-3 py-1 text-sm font-medium transition ${!params.category ? "border-teal bg-teal/5 text-navy" : "border-navy/10 text-navy hover:border-teal"}`}
+          >
+            All
+          </a>
+          {categories.map((c) => (
             <a
               key={c.id}
               href={`/blog?category=${c.slug}`}
-              className="rounded-full border border-navy/10 px-3 py-1 text-sm font-medium text-navy hover:border-teal hover:bg-teal/5 transition"
+              className={`rounded-full border px-3 py-1 text-sm font-medium transition ${params.category === c.slug ? "border-teal bg-teal/5 text-navy" : "border-navy/10 text-navy hover:border-teal hover:bg-teal/5"}`}
             >
               {c.name} ({c.count})
-            </a>
-          ))}
-          {tags.slice(0, 8).map((t: WPTag) => (
-            <a
-              key={t.id}
-              href={`/blog?tag=${t.slug}`}
-              className="rounded-full border border-navy/10 px-3 py-1 text-sm font-medium text-ink/60 hover:border-teal hover:text-teal transition"
-            >
-              #{t.name}
             </a>
           ))}
         </nav>
       )}
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {postsData.nodes.map((post: WPPost) => (
-          <PostCard key={post.id} post={post} />
-        ))}
-      </div>
+      {visible.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-navy/20 p-10 text-center text-ink/60">
+          <p className="font-semibold text-navy">No articles yet</p>
+          <p className="text-sm mt-1">Check back soon — new guides are on the way.</p>
+        </div>
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {visible.map((post) => (
+            <article
+              key={post.id}
+              className="flex flex-col h-full rounded-2xl border border-navy/10 bg-white overflow-hidden transition hover:border-teal hover:shadow-lg"
+            >
+              {post.featuredImageUrl && (
+                <a href={`/blog/${post.slug}`} className="relative aspect-video overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={post.featuredImageUrl}
+                    alt={post.title}
+                    className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                    loading="lazy"
+                  />
+                </a>
+              )}
+              <div className="flex-1 flex flex-col p-5 space-y-3">
+                {post.category && (
+                  <a
+                    href={`/blog?category=${post.category.slug}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline"
+                  >
+                    {post.category.name}
+                  </a>
+                )}
+                <h2 className="font-bold text-navy line-clamp-2">
+                  <a href={`/blog/${post.slug}`} className="hover:text-teal transition">
+                    {post.title}
+                  </a>
+                </h2>
+                <p className="text-ink/70 line-clamp-3 text-sm flex-1">
+                  {makeExcerpt(post.content ?? "", post.excerpt)}
+                </p>
+                <div className="flex items-center justify-between text-xs text-ink/50 pt-2 border-t border-navy/5">
+                  <time dateTime={(post.publishedAt ?? post.createdAt).toISOString()}>
+                    {formatDate(post.publishedAt ?? post.createdAt)}
+                  </time>
+                  {post.author && <span>· {post.author.fullName}</span>}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
 
-      {postsData.pageInfo.hasNextPage && (
+      {hasNext && (
         <div className="text-center">
           <a
-            href={`/blog/page/2`}
+            href={`/blog?${params.category ? `category=${params.category}&` : ""}${params.search ? `search=${encodeURIComponent(params.search)}&` : ""}page=${page + 1}`}
             className="inline-flex items-center gap-2 rounded-full border border-navy/15 px-6 py-3 text-sm font-semibold text-navy hover:border-teal hover:bg-mist transition"
           >
             Load more posts

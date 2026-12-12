@@ -1,4 +1,4 @@
-import type { Role } from "@/lib/auth/session";
+import type { Role } from "@/lib/auth/types";
 
 export const roleSlug: Record<Role, string> = {
   CLIENT: "client",
@@ -56,6 +56,7 @@ const items: Record<Role, string[]> = {
     "Inspections",
     "Transactions",
     "Floora-Trust",
+    "Referral Program",
     "Analytics",
     "Followers",
     "Subscription",
@@ -75,6 +76,7 @@ const items: Record<Role, string[]> = {
     "Agreements",
     "Transactions",
     "Floora-Trust",
+    "Referral Program",
     "Analytics",
     "Subscription",
     "Notifications",
@@ -85,6 +87,7 @@ const items: Record<Role, string[]> = {
     "Verification",
     "Property Management",
     "Listing Approvals",
+    "Duplicate Review",
     "Collaboration",
     "Subscriptions",
     "Monetization",
@@ -97,6 +100,8 @@ const items: Record<Role, string[]> = {
     "Locations",
     "Reports",
     "Audit Logs",
+    "Blog Posts",
+    "Blog Categories",
     "System Settings",
   ],
 };
@@ -107,11 +112,15 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
   ADMIN: {
     "User Management": "/dashboard/admin/users",
     Verification: "/dashboard/admin/verification",
+    "Property Management": "/dashboard/admin/listings",
     "Listing Approvals": "/dashboard/admin/listings",
+    "Duplicate Review": "/dashboard/admin/duplicates",
     Monetization: "/dashboard/admin/monetization",
     Notifications: "/dashboard/notifications",
     "Floora-Trust": "/dashboard/admin/trust",
     Messages: "/dashboard/admin/messages",
+    "Blog Posts": "/dashboard/admin/blog",
+    "Blog Categories": "/dashboard/admin/blog/categories",
   },
   CLIENT: {
     "Browse Properties": "/buy",
@@ -142,6 +151,7 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Offers: "/dashboard/offers",
     Settings: "/dashboard/profile",
     "Floora-Trust": "/dashboard/trust",
+    "Referral Program": "/dashboard/referrals",
   },
   AGENCY: {
     Properties: "/dashboard/properties",
@@ -152,10 +162,16 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     Offers: "/dashboard/offers",
     Settings: "/dashboard/profile",
     "Floora-Trust": "/dashboard/trust",
+    "Referral Program": "/dashboard/referrals",
   },
 };
 
-export function getNav(role: Role): NavItem[] {
+export function getNav(role?: Role): NavItem[] {
+  if (!role || !items[role]) {
+    return [
+      { label: "Home", href: "/" },
+    ];
+  }
   return [
     { label: "Home", href: "/" },
     { label: "Overview", href: `/dashboard/${roleSlug[role]}` },

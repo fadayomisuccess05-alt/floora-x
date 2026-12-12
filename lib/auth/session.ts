@@ -1,23 +1,22 @@
-import { cache } from "react";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { db } from "@/lib/db";
+"use client";
 
-export type Role = "CLIENT" | "LANDLORD" | "AGENT" | "AGENCY" | "ADMIN";
+import { useSession, signIn, signOut } from "next-auth/react";
+import type { Role } from "./types";
 
-export const getCurrentUser = cache(async () => {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  if (!userId) return null;
-  return db.user.findUnique({ where: { id: userId } });
-});
+export type { Role };
 
-// Use at the top of any protected page. Optionally restrict by role.
-export async function requireUser(roles?: Role[]) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  if (user.accountStatus !== "ACTIVE") redirect("/login?message=suspended");
-  if (roles && !roles.includes(user.accountType)) redirect("/dashboard");
-  return user;
+export function useAuth() {
+  const { data: session, status } = useSession();
+  const user = session?.user;
+
+  const login = async (email: string, password: string) => {
+    const result = await signIn("credentials", { email, password });
+    return result;
+  };
+
+  const logout = async () => {
+    await signOut({ callbackUrl: "/" });
+  };
+
+  return { user, status, login, logout };
 }

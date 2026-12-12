@@ -1,36 +1,33 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { wpClient, GET_POST_BY_SLUG, GET_ALL_POST_SLUGS, formatDate, getSeoTitle, getSeoDescription, getSeoImage, getCanonicalUrl, WPPost, WPCategory, WPTag } from "@/lib/wordpress";
+import { getPostBySlug, getAllPostSlugs, formatDate, makeExcerpt, getRelatedPosts, BLOG_BASE } from "@/lib/blog";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
 export async function generateStaticParams() {
-  const data = await wpClient.request<{ posts: { nodes: { slug: string }[] } }>(
-    GET_ALL_POST_SLUGS,
-    {}
-  );
-  return data.posts.nodes.map((p: { slug: string }) => ({ slug: p.slug }));
+  try {
+    const slugs = await getAllPostSlugs();
+    return slugs.map((p) => ({ slug: p.slug }));
+  } catch {
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const data = await wpClient.request<{ post: WPPost | null }>(
-    GET_POST_BY_SLUG,
-    { id: slug, idType: "SLUG" }
-  );
-  const post = data.post;
+  const post = await getPostBySlug(slug).catch(() => null);
   if (!post) return { title: "Not Found" };
 
-  const title = getSeoTitle(post);
-  const description = getSeoDescription(post);
-  const image = getSeoImage(post);
-  const canonical = getCanonicalUrl(post);
+  const title = post.title;
+  const description = makeExcerpt(post.content, post.excerpt, 160);
+  const canonical = `${BLOG_BASE}/blog/${post.slug}`;
+  const image = post.featuredImageUrl ?? undefined;
 
   return {
-    title,
+    title: `${title} | Floora-X Blog`,
     description,
     alternates: { canonical },
     openGraph: {
@@ -38,39 +35,33 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       description,
       type: "article",
       url: canonical,
-      publishedTime: post.date,
-      modifiedTime: post.modified,
-      authors: [post.author.node.name],
+      publishedTime: post.publishedAt?.toISOString() ?? post.createdAt.toISOString(),
+      modifiedTime: post.updatedAt.toISOString(),
+      authors: [post.author.fullName],
       images: image ? [{ url: image }] : [],
     },
     twitter: {
       card: "summary_large_image",
-      title: post.seo.twitterTitle || title,
-      description: post.seo.twitterDescription || description,
-      images: post.seo.twitterImage?.sourceUrl || image ? [post.seo.twitterImage?.sourceUrl || image!] : [],
-    },
-    other: {
-      "article:published_time": post.date,
-      "article:modified_time": post.modified,
-      "article:author": post.author.node.uri,
+      title,
+      description,
+      images: image ? [image] : [],
     },
   };
 }
 
-function BlogPostSchema({ post }: { post: WPPost }) {
+function BlogPostSchema({ post }: { post: NonNullable<Awaited<ReturnType<typeof getPostBySlug>>> }) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: post.excerpt.replace(/<[^>]*>/g, "").slice(0, 300),
-    image: getSeoImage(post),
-    datePublished: post.date,
-    dateModified: post.modified,
+    description: makeExcerpt(post.content, post.excerpt, 300),
+    image: post.featuredImageUrl ?? undefined,
+    datePublished: (post.publishedAt ?? post.createdAt).toISOString(),
+    dateModified: post.updatedAt.toISOString(),
     author: {
       "@type": "Person",
-      name: post.author.node.name,
-      url: post.author.node.uri,
-      image: post.author.node.avatar?.url,
+      name: post.author.fullName,
+      image: post.author.profilePicture ?? undefined,
     },
     publisher: {
       "@type": "Organization",
@@ -82,7 +73,7 @@ function BlogPostSchema({ post }: { post: WPPost }) {
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": getCanonicalUrl(post),
+      "@id": `${BLOG_BASE}/blog/${post.slug}`,
     },
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />;
@@ -90,60 +81,52 @@ function BlogPostSchema({ post }: { post: WPPost }) {
 
 export default async function BlogPostPage({ params }: PageProps) {
   const { slug } = await params;
-  const data = await wpClient.request<{ post: WPPost | null }>(
-    GET_POST_BY_SLUG,
-    { id: slug, idType: "SLUG" },
-    { next: { tags: ["blog"], revalidate: 3600 } } as any
-  );
-  const post = data.post;
-  if (!post) notFound();
+  const post = await getPostBySlug(slug).catch(() => null);
+  if (!post || post.status !== "PUBLISHED") notFound();
 
-  const img = post.featuredImage?.node?.sourceUrl;
-  const imgAlt = post.featuredImage?.node?.altText || post.title;
+  const related = await getRelatedPosts(post.id, post.categoryId, 3).catch(() => []);
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-12 space-y-8">
       <BlogPostSchema post={post} />
 
       <header className="space-y-4">
-        {post.categories.nodes.length > 0 && (
+        {post.category && (
           <nav className="flex flex-wrap gap-2" aria-label="Categories">
-            {post.categories.nodes.map((c: WPCategory) => (
-              <a
-                key={c.id}
-                href={`/blog?category=${c.slug}`}
-                className="rounded-full border border-teal/30 bg-teal/5 px-3 py-1 text-xs font-semibold text-teal hover:bg-teal/10 transition"
-              >
-                {c.name}
-              </a>
-            ))}
+            <a
+              href={`/blog?category=${post.category.slug}`}
+              className="rounded-full border border-teal/30 bg-teal/5 px-3 py-1 text-xs font-semibold text-teal hover:bg-teal/10 transition"
+            >
+              {post.category.name}
+            </a>
           </nav>
         )}
         <h1 className="text-3xl md:text-4xl font-bold text-navy leading-tight">{post.title}</h1>
         <div className="flex flex-wrap items-center gap-4 text-sm text-ink/60">
-          <time dateTime={post.date}>{formatDate(post.date)}</time>
+          <time dateTime={(post.publishedAt ?? post.createdAt).toISOString()}>
+            {formatDate(post.publishedAt ?? post.createdAt)}
+          </time>
           <span>·</span>
-          <a href={post.author.node.uri} className="font-medium text-navy hover:underline">
-            {post.author.node.name}
-          </a>
-          {post.modified !== post.date && (
+          <span className="font-medium text-navy">{post.author.fullName}</span>
+          {post.updatedAt.getTime() !== post.createdAt.getTime() && (
             <>
               <span>·</span>
-              <span>Updated {formatDate(post.modified)}</span>
+              <span>Updated {formatDate(post.updatedAt)}</span>
             </>
           )}
         </div>
       </header>
 
-      {img && (
+      {post.featuredImageUrl && (
         <div className="relative aspect-video rounded-2xl overflow-hidden">
           <Image
-            src={img}
-            alt={imgAlt}
+            src={post.featuredImageUrl}
+            alt={post.title}
             fill
             sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover"
             priority
+            unoptimized={post.featuredImageUrl.startsWith("http")}
           />
         </div>
       )}
@@ -153,20 +136,22 @@ export default async function BlogPostPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: post.content }}
       />
 
-      {post.tags.nodes.length > 0 && (
-        <footer className="pt-8 border-t border-navy/10">
-          <nav className="flex flex-wrap gap-2" aria-label="Tags">
-            {post.tags.nodes.map((t: WPTag) => (
-              <a
-                key={t.id}
-                href={`/blog?tag=${t.slug}`}
-                className="rounded-full border border-navy/10 px-3 py-1 text-sm font-medium text-ink/60 hover:border-teal hover:text-teal transition"
-              >
-                #{t.name}
+      {related.length > 0 && (
+        <section className="pt-8 border-t border-navy/10 space-y-4">
+          <h2 className="text-xl font-bold text-navy">Related articles</h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {related.map((r) => (
+              <a key={r.id} href={`/blog/${r.slug}`} className="group rounded-xl border border-navy/10 bg-white p-4 hover:border-teal transition">
+                {r.featuredImageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.featuredImageUrl} alt={r.title} className="aspect-video w-full rounded-lg object-cover mb-3" loading="lazy" />
+                )}
+                <p className="font-semibold text-navy group-hover:text-teal line-clamp-2">{r.title}</p>
+                <p className="text-xs text-ink/50 mt-1">{formatDate(r.publishedAt ?? r.createdAt)}</p>
               </a>
             ))}
-          </nav>
-        </footer>
+          </div>
+        </section>
       )}
 
       <div className="rounded-2xl bg-mist p-6 space-y-4">

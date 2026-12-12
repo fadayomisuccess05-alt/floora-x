@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { createAdminClient, VERIFICATION_BUCKET } from "@/lib/supabase/admin";
 import { ReviewPanel } from "./ReviewPanel";

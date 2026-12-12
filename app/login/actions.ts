@@ -1,33 +1,37 @@
 "use server";
 
+// NextAuth v5 does not export signIn/signOut from the package root —
+// they come from the NextAuth() instance configured in the route file.
+import { signIn, signOut } from "@/app/api/auth/[...nextauth]/route";
+import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { db } from "@/lib/db";
-import type { FormState } from "@/lib/auth/types";
 
-export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+type FormState = { error?: string } | undefined;
+
+export async function login(_prev: FormState, formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+
   if (!email || !password) return { error: "Enter your email and password." };
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.user) {
-    console.error("Login error:", error?.message);
-    return { error: "Wrong email or password, or your email isn't confirmed yet." };
+  try {
+    await signIn("credentials", {
+      email,
+      password,
+      redirectTo: "/dashboard",
+    });
+  } catch (error) {
+    // NextAuth v5: auth failures and successful redirects BOTH throw.
+    // AuthError (incl. CredentialsSignin) → show friendly message.
+    // NEXT_REDIRECT errors must be re-thrown so the redirect happens.
+    if (error instanceof AuthError) {
+      console.log(`[login] Sign-in failed (${error.type}) for email: ${email}`);
+      return { error: "Wrong email or password, or your email isn't confirmed yet." };
+    }
+    throw error; // re-throw redirect errors and anything unexpected
   }
-
-  await db.user.updateMany({
-    where: { id: data.user.id },
-    data: { lastLoginAt: new Date(), emailVerified: true },
-  });
-
-  redirect("/dashboard");
 }
 
 export async function logout() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  redirect("/");
+  await signOut({ redirectTo: "/" });
 }
-

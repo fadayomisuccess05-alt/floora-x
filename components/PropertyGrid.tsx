@@ -1,5 +1,5 @@
 import { PropertyCard } from "./PropertyCard";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import type { CardItem } from "@/lib/properties/format";
 

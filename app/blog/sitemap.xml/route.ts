@@ -1,12 +1,16 @@
-import { wpClient, GET_ALL_POST_SLUGS } from "@/lib/wordpress";
+import { getAllPostSlugs, BLOG_BASE } from "@/lib/blog";
 
 export async function GET() {
-  const data = await wpClient.request<{ posts: { nodes: { slug: string; modified: string }[] } }>(
-    GET_ALL_POST_SLUGS,
-    {}
-  );
+  const base = BLOG_BASE;
+  const iso = (d: Date) => d.toISOString();
 
-  const base = "https://floora-x.vercel.app";
+  let posts: Awaited<ReturnType<typeof getAllPostSlugs>> = [];
+  try {
+    posts = await getAllPostSlugs();
+  } catch {
+    // tables may not exist before migration
+  }
+
   const staticUrls = [
     { url: `${base}/blog`, changefreq: "daily", priority: 1.0, lastmod: new Date().toISOString() },
     { url: `${base}/buy`, changefreq: "daily", priority: 0.8, lastmod: new Date().toISOString() },
@@ -15,9 +19,9 @@ export async function GET() {
     { url: `${base}/agencies`, changefreq: "weekly", priority: 0.7, lastmod: new Date().toISOString() },
   ];
 
-  const postUrls = data.posts.nodes.map((p: { slug: string; modified: string }) => ({
+  const postUrls = posts.map((p) => ({
     url: `${base}/blog/${p.slug}`,
-    lastmod: p.modified,
+    lastmod: iso(p.updatedAt),
     changefreq: "weekly",
     priority: 0.6,
   }));

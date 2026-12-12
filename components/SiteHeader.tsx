@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
-import { useAuth } from "./AuthProvider";
-import { logout } from "@/app/login/actions";
+import { useSession } from "next-auth/react";
+import { signOut } from "next-auth/react";
 
 const links = [
   { href: "/buy", label: "Buy" },
@@ -14,11 +14,13 @@ const links = [
   { href: "/land", label: "Land" },
   { href: "/agents", label: "Agents" },
   { href: "/agencies", label: "Agencies" },
+  { href: "/blog", label: "Blog" },
 ];
 
 export default function SiteHeader() {
-  const { user, loading } = useAuth();
-  const initial = user?.user_metadata?.full_name?.trim().charAt(0).toUpperCase() ??
+  const { data: session, status } = useSession();
+  const user = session?.user;
+  const initial = user?.name?.trim().charAt(0).toUpperCase() ??
                   user?.email?.trim().charAt(0).toUpperCase() ?? "";
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -69,9 +71,12 @@ export default function SiteHeader() {
                 </span>
                 Dashboard
               </Link>
-              <form action={logout}>
-                <button className="text-sm font-semibold text-navy/70 hover:text-teal">Log out</button>
-              </form>
+              <button
+                onClick={() => signOut({ callbackUrl: "/" })}
+                className="text-sm font-semibold text-navy/70 hover:text-teal"
+              >
+                Log out
+              </button>
             </>
           ) : (
             <>
@@ -121,11 +126,12 @@ export default function SiteHeader() {
                   <Link href="/dashboard" className="rounded-lg bg-navy px-3 py-2 text-center text-sm font-semibold text-white">
                     Dashboard
                   </Link>
-                  <form action={logout} onClick={() => setOpen(false)}>
-                    <button className="w-full rounded-lg px-3 py-2 text-center text-sm font-semibold text-navy hover:bg-mist">
-                      Log out
-                    </button>
-                  </form>
+                  <button
+                    onClick={() => { signOut({ callbackUrl: "/" }); setOpen(false); }}
+                    className="w-full rounded-lg px-3 py-2 text-center text-sm font-semibold text-navy hover:bg-mist"
+                  >
+                    Log out
+                  </button>
                 </>
               ) : (
                 <>

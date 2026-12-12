@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { getLimits, visiblePhotos } from "@/lib/entitlements";
 import { getActionCost, getBalance } from "@/lib/points/wallet";
 import { publicMediaUrl } from "@/lib/properties/media";

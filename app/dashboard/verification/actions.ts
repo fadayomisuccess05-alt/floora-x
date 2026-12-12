@@ -2,10 +2,11 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { createAdminClient, VERIFICATION_BUCKET } from "@/lib/supabase/admin";
 import { hashNin, maskNin, newChallengeCode } from "@/lib/verification/crypto";
+import { processReferralVerification } from "@/lib/referrals";
 
 type Fail = { ok: false; error: string };
 const MAX_ATTEMPTS_PER_DAY = 3;
@@ -328,6 +329,15 @@ export async function finalizeVerification(
       },
     }),
   ]);
+
+  // Process referral verification if NIN just got verified
+  if (v.type === "NIN") {
+    await db.verification.update({
+      where: { id: v.id },
+      data: { status: "VERIFIED", verifiedAt: new Date() },
+    });
+    await processReferralVerification(user.id);
+  }
 
   revalidatePath("/dashboard/verification");
   return { ok: true };

@@ -2,12 +2,13 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { requireUser } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { isEnabled } from "@/lib/flags";
 import { getLimits } from "@/lib/entitlements";
 import { createAdminClient, PROPERTY_BUCKET } from "@/lib/supabase/admin";
 import { propertySchema, uploadCap, LISTING_DAYS } from "@/lib/properties/schema";
+import { processPhotoFingerprints, addWatermark } from "@/lib/properties/photo-dedup";
 
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
@@ -154,7 +155,7 @@ export async function getPropertyUploadUrls(
 export async function finalizeListing(
   propertyId: string,
   paths: string[]
-): Promise<{ ok: true; status: "PENDING_REVIEW" | "PUBLISHED" } | Fail> {
+): Promise<{ ok: true; status: "PENDING_REVIEW" | "PUBLISHED"; duplicates?: number } | Fail> {
   const { user, idChecked } = await requirePoster();
   if (!idChecked) return fail("Complete ID verification first.");
 
@@ -174,6 +175,8 @@ export async function finalizeListing(
   const byName = new Map(objects.map((o) => [o.name, o]));
 
   const rows = [];
+  const storageKeys: string[] = [];
+
   for (const [i, path] of paths.entries()) {
     if (!path.startsWith(`${p.id}/`)) return fail("Invalid photo.");
     const name = path.slice(p.id.length + 1);
@@ -184,6 +187,62 @@ export async function finalizeListing(
     if (!IMAGE_TYPES.includes(mime) || size <= 0 || size > MAX_IMAGE_BYTES) {
       return fail("A photo was rejected (wrong type or too large).");
     }
+
+    // Download, add watermark, re-upload
+    const { data: fileData, error: downloadError } = await admin.storage.from(PROPERTY_BUCKET).download(path);
+    if (downloadError || !fileData) {
+      console.error(`Failed to download ${path} for watermarking:`, downloadError?.message);
+      // Continue without watermark if download fails
+      rows.push({
+        propertyId: p.id,
+        kind: "IMAGE" as const,
+        storageKey: path,
+        sortOrder: i,
+        isCover: i === 0,
+        mimeType: mime,
+        sizeBytes: size,
+      });
+      storageKeys.push(path);
+      continue;
+    }
+
+    const originalBuffer = Buffer.from(await fileData.arrayBuffer());
+
+    // Add watermark
+    let finalBuffer: Buffer;
+    try {
+      finalBuffer = await addWatermark(originalBuffer, {
+        text: "Floora-X",
+        opacity: 0.25,
+        position: "bottom-right",
+        fontSize: Math.max(18, Math.floor(Math.min(originalBuffer.length, 1000000) / 20000)),
+      });
+    } catch (wmError) {
+      console.error(`Watermark failed for ${path}:`, wmError);
+      finalBuffer = originalBuffer;
+    }
+
+    // Re-upload watermarked version
+    const { error: uploadError } = await admin.storage.from(PROPERTY_BUCKET).upload(path, finalBuffer, {
+      contentType: mime,
+      upsert: true,
+    });
+    if (uploadError) {
+      console.error(`Failed to re-upload watermarked ${path}:`, uploadError.message);
+      // Fall back to original
+      rows.push({
+        propertyId: p.id,
+        kind: "IMAGE" as const,
+        storageKey: path,
+        sortOrder: i,
+        isCover: i === 0,
+        mimeType: mime,
+        sizeBytes: size,
+      });
+      storageKeys.push(path);
+      continue;
+    }
+
     rows.push({
       propertyId: p.id,
       kind: "IMAGE" as const,
@@ -191,8 +250,40 @@ export async function finalizeListing(
       sortOrder: i,
       isCover: i === 0,
       mimeType: mime,
-      sizeBytes: size,
+      sizeBytes: finalBuffer.length,
     });
+    storageKeys.push(path);
+  }
+
+  // Process photo fingerprints for duplicate detection
+  let duplicates = 0;
+  if (storageKeys.length > 0) {
+    try {
+      const result = await processPhotoFingerprints(p.id, user.id, storageKeys);
+      duplicates = result.duplicates.length;
+
+      // Log duplicates for admin review
+      if (duplicates > 0) {
+        await db.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "DUPLICATE_PHOTOS_DETECTED",
+            entityType: "Property",
+            entityId: p.id,
+            newValues: {
+              duplicates: result.duplicates.map((d) => ({
+                storageKey: d.storageKey,
+                matchedWith: d.matchedWith,
+                distance: d.distance,
+              })),
+            },
+          },
+        });
+      }
+    } catch (fpError) {
+      console.error("Photo fingerprint processing failed:", fpError);
+      // Don't fail the listing - just log and continue
+    }
   }
 
   const auto = await isEnabled("listing_auto_publish");
@@ -221,11 +312,11 @@ export async function finalizeListing(
         action: "PROPERTY_SUBMITTED",
         entityType: "Property",
         entityId: p.id,
-        newValues: { status, photos: rows.length },
+        newValues: { status, photos: rows.length, duplicates },
       },
     }),
   ]);
 
   revalidatePath("/dashboard/properties");
-  return { ok: true, status };
+  return { ok: true, status, duplicates };
 }

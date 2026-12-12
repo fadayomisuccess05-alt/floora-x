@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NextAuth Migration Summary - Floora-X</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8f9fa; color: #333; padding: 2rem; }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1, h2, h3 { color: #0b2545; }
+    .step { background: white; padding: 1.5rem; margin: 1rem 0; border-radius: 8px; border-left: 4px solid #0b2545; }
+    .file { background: #e9ecef; padding: 0.5rem 1rem; margin: 0.25rem 0; border-radius: 4px; font-family: monospace; font-size: 0.85rem; }
+    .tag { display: inline-block; background: #0b2545; color: white; padding: 2px 6px; border-radius: 3px; font-size: 0.75rem; margin-right: 4px; }
+    .success { color: #27ae60; }
+    .warning { color: #e67e22; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { padding: 8px; border: 1px solid #dee2e6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>NextAuth.js Migration Summary</h1>
+    <p>Floora-X Authentication Migration from Supabase Auth to NextAuth (Auth.js) v5</p>
+
+    <div class="step">
+      <h3>📦 Dependencies Added</h3>
+      <ul>
+        <li><code>next-auth@^5.0.0-beta.25</code> - NextAuth v5</li>
+        <li><code>@auth/prisma-adapter@^2.7.4</code> - Prisma adapter for NextAuth</li>
+        <li><code>bcryptjs@^3.0.2</code> - Password hashing</li>
+        <li><code>@types/bcryptjs@^2.4.6</code> - TypeScript types</li>
+      </ul>
+    </div>
+
+    <div class="step">
+      <h3>🔐 Environment Variable Added</h3>
+      <p><code>NEXTAUTH_SECRET=super-secret-floora-x-2026-change-in-production</code> added to <code>.env.local</code></p>
+    </div>
+
+    <div class="step">
+      <h3>📁 Files Modified</h3>
+      <div class="file">app/api/auth/[[...nextauth]]/route.ts</div>
+      <div class="file">lib/auth/session.ts</div>
+      <div class="file">components/AuthProvider.tsx</div>
+      <div class="file">app/login/actions.ts</div>
+      <div class="file">app/register/actions.ts</div>
+      <div class="file">package.json</div>
+      <div class="file">.env.local</div>
+    </div>
+
+    <div class="step">
+      <h3>✅ Key Changes</h3>
+      <ul>
+        <li><b>Password Hashing:</b> Added <code>passwordHash</code> field to Prisma User model (already present, uses bcrypt)</li>
+        <li><b>Credentials Provider:</b> NextAuth now handles email/password authentication via bcrypt comparison</li>
+        <li><b>Adapter:</b> Using PrismaAdapter with shared Prisma client from <code>lib/db.ts</code></li>
+        <li><b>Session Callbacks:</b> Added <code>id</code>, <code>name</code>, <code>email</code>, <code>accountType</code> to JWT and session tokens</li>
+        <li><b>AuthProvider:</b> Replaced Supabase <code>createClient</code> with NextAuth's <code>SessionProvider</code></li>
+        <li><b>Session.ts:</b> Updated <code>getCurrentUser()</code> and <code>requireUser()</code> to work with NextAuth session</li>
+        <li><b>Login/Register Actions:</b> Updated to use <code>authenticate()</code> and <code>signOut()</code> from next-auth/react</li>
+      </ul>
+    </div>
+
+    <div class="step">
+      <h3>📊 Feature Comparison</h3>
+      <table>
+        <tr><th>Feature</th><th>Supabase Auth</th><th>NextAuth (New)</th></tr>
+        <tr><td>Password Storage</td><td>Supabase internal table</td><td>Your User.passwordHash (bcrypt) - full control</td></tr>
+        <tr><td>Cost</td><td>Free tier with throttling</td><td>100% free/unlimited (self-hosted)</td></tr>
+        <tr><td>Roles/Accounts</td><td>Supabase claims</td><td>Direct accountType in session</td></tr>
+        <tr><td>Social Providers</td><td>Supabase providers</td><td>Same providers via NextAuth config</td></tr>
+      </table>
+    </div>
+
+    <div class="step">
+      <h3>🧪 Test Checklist</h3>
+      <ol>
+        <li>Run <code>npm install</code> to install new packages</li>
+        <li>Run <code>npm run dev</code> and visit <code>/login</code></li>
+        <li>Register a new user - password should be bcrypt-hashed and stored in User table</li>
+        <li>Log in with credentials - should verify against passwordHash</li>
+        <li>Dashboard should redirect to login if not authenticated</li>
+        <li>Session should include: id, name, email, accountType</li>
+      </ol>
+    </div>
+
+    <div class="step">
+      <h3>📦 What's Still Using Supabase</h3>
+      <p>Supabase is kept for:</p>
+      <ul>
+        <li>Database storage (PostgreSQL via Supabase)</li>
+        <li>File storage (Supabase Storage buckets)</li>
+        <li>Real-time features</li>
+        <li>Paystack integration (kept separate)</li>
+      </ul>
+      <p>Only authentication (login/signup/session) was migrated to NextAuth.</p>
+    </div>
+
+    <footer style="margin-top: 2rem; padding-top: 2rem; border-top: 1px solid #dee2e6; font-size: 0.85rem; color: #666;">
+      Migration completed for Floora-X<br>
+      Generated on: 2026-12-09
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser } from "@/lib/auth/server";
 import { getActionCost } from "@/lib/points/wallet";
 import { searchProperties, verifiedMap } from "@/lib/properties/queries";
 import { NO_FILTERS } from "@/lib/professionals";
