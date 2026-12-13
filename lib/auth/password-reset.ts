@@ -27,6 +27,17 @@ function hashToken(rawToken: string): string {
 }
 
 /**
+ * Validate token format (pure function, no DB access).
+ */
+function isValidTokenFormat(token: unknown): token is string {
+  return (
+    typeof token === "string" &&
+    token.length === TOKEN_LENGTH * 2 &&
+    /^[0-9a-f]+$/.test(token)
+  );
+}
+
+/**
  * Create a password reset token and email the reset link.
  * Always returns success for unknown emails to prevent user enumeration.
  */
@@ -94,14 +105,20 @@ export async function createPasswordResetToken(
 }
 
 /**
- * Validate a raw reset token and return the associated user.
- * A valid token is consumed (marked used) as part of verification.
+ * Validate a raw reset token WITHOUT consuming it.
+ *
+ * This is safe to call on page load (GET request) — it does NOT mark the
+ * token as used, so page refreshes, browser prefetch, email-scanning bots,
+ * and multiple validation calls never invalidate a legitimate user's link.
+ *
+ * The token is only consumed atomically in `resetPasswordWithToken()`
+ * when the user actually submits a new password.
  */
-export async function verifyPasswordResetToken(token: string): Promise<{
+export async function validatePasswordResetToken(token: string): Promise<{
   user?: { id: string; email: string; fullName: string };
   error?: string;
 } | null> {
-  if (!token || token.length !== TOKEN_LENGTH * 2 || !/^[0-9a-f]+$/.test(token)) {
+  if (!isValidTokenFormat(token)) {
     console.log("[password-reset] Malformed token rejected");
     return { error: "Invalid or expired reset link." };
   }
@@ -142,53 +159,101 @@ export async function verifyPasswordResetToken(token: string): Promise<{
     return { error: "Invalid or expired reset link." };
   }
 
-  // Consume the token (single use)
-  await db.passwordResetToken.update({
-    where: { id: tokenRecord.id },
-    data: { usedAt: now },
-  });
-
+  // NOTE: We deliberately do NOT mark the token as used here.
+  // Consumption happens atomically in resetPasswordWithToken().
   return { user: { id: user.id, email: user.email, fullName: user.fullName } };
 }
 
 /**
  * Reset a user's password using a raw reset token.
- * Uses the same bcrypt hashing (cost 10) as the NextAuth Credentials login.
+ *
+ * This function:
+ * 1. Validates the token (without consuming it yet)
+ * 2. Hashes the new password with bcrypt(10) — same as NextAuth login
+ * 3. Atomically in a transaction:
+ *    a. Updates the user's password
+ *    b. Marks the token as used (usedAt = now)
+ *    c. Deletes all other tokens for this email
+ *
+ * The transaction ensures the token can never be used twice, even under
+ * concurrent requests — either the whole operation succeeds or nothing
+ * changes, and a second submission will find the token already used.
  */
 export async function resetPasswordWithToken(
   token: string,
   newPassword: string
 ): Promise<{ success: boolean; error?: string }> {
-  const result = await verifyPasswordResetToken(token);
-
-  if (!result) {
-    return { success: false, error: "Invalid or expired reset link." };
-  }
-
-  if (result.error) {
-    return { success: false, error: result.error };
-  }
-
-  const user = result.user!;
-
   if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 72) {
     return { success: false, error: "Password must be between 8 and 72 characters." };
   }
 
+  // Validate token first (does not consume it)
+  const validation = await validatePasswordResetToken(token);
+
+  if (!validation) {
+    return { success: false, error: "Invalid or expired reset link." };
+  }
+
+  if (validation.error) {
+    return { success: false, error: validation.error };
+  }
+
+  const user = validation.user!;
+  const tokenHash = hashToken(token);
+  const now = new Date();
+
   // Same algorithm and cost factor as the login system (bcryptjs, 10 rounds)
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-  // Update the password and consume any remaining tokens for this email
-  // in a single transaction so no token can ever be used twice.
-  await db.$transaction([
-    db.user.update({
-      where: { id: user.id },
-      data: { passwordHash: hashedPassword },
-    }),
-    db.passwordResetToken.deleteMany({
-      where: { email: user.email },
-    }),
-  ]);
+  try {
+    await db.$transaction(async (tx) => {
+      // Re-check token state inside the transaction to prevent race conditions.
+      // updateMany with usedAt: null ensures only ONE submission can succeed —
+      // the second concurrent request will match 0 rows and throw.
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: {
+          tokenHash,
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+
+      if (consumed.count === 0) {
+        throw new Error("TOKEN_ALREADY_USED_OR_EXPIRED");
+      }
+
+      // Update the user's password
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash: hashedPassword },
+      });
+
+      // Delete any other tokens for this email (cleanup)
+      await tx.passwordResetToken.deleteMany({
+        where: {
+          email: user.email,
+          tokenHash: { not: tokenHash },
+        },
+      });
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "TOKEN_ALREADY_USED_OR_EXPIRED"
+    ) {
+      console.log(`[password-reset] Token ${token.substring(0, 8)}... was already used or expired during submission`);
+      return {
+        success: false,
+        error: "This reset link has already been used. Please request a new one.",
+      };
+    }
+    console.error("[password-reset] Transaction failed:", error);
+    return {
+      success: false,
+      error: "An error occurred while resetting your password. Please try again.",
+    };
+  }
 
   console.log(`[password-reset] Password reset completed for user: ${user.email}`);
 

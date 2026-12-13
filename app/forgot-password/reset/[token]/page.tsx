@@ -1,8 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ResetPasswordForm } from "./ResetPasswordForm";
-import { verifyPasswordResetToken } from "@/lib/auth/password-reset";
-import { redirect } from "next/navigation";
+import { validatePasswordResetToken } from "@/lib/auth/password-reset";
 
 export const metadata: Metadata = { title: "Reset password" };
 
@@ -13,9 +12,11 @@ interface Props {
 export default async function ResetPasswordPage({ params }: Props) {
   const { token } = await params;
 
-  // Validate token server-side before rendering the form
-  // This prevents showing the form for invalid/expired tokens
-  const result = await verifyPasswordResetToken(token);
+  // Validate token server-side before rendering the form.
+  // BUT DO NOT consume it — the token must remain usable until the user
+  // actually submits a new password. validatePasswordResetToken() only
+  // checks validity; consumption happens atomically on submission.
+  const result = await validatePasswordResetToken(token);
 
   if (!result || result.error) {
     // Token is invalid, expired, or already used
