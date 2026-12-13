@@ -37,10 +37,20 @@ export async function resetPassword(prev: FormState, formData: FormData) {
     return { error: "Missing reset token." };
   }
 
-  const result = await resetPasswordWithToken(token, password);
+  let result;
+  try {
+    result = await resetPasswordWithToken(token, password);
 
-  if (!result.success) {
-    return { error: result.error };
+    if (!result.success) {
+      return { error: result.error };
+    }
+  } catch (error) {
+    console.error("[reset-password] Error resetting password:", error);
+    return { error: "An error occurred while resetting your password. Please try again." };
+  }
+
+  if (!result!.success) {
+    return { error: result!.error };
   }
 
   // Redirect to login with success message

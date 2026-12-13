@@ -635,15 +635,14 @@ model AdminReferralProgress {
 }
 
 model PasswordResetToken {
-  id           String   @id @default(cuid())
-  email        String   @db.VarChar(255)
-  token        String   @unique
-  expiresAt    DateTime
-  usedAt       DateTime?
-  version      Int      @default(0)
-  createdAt    DateTime @default(now())
+  id        String    @id @default(cuid())
+  email     String    @db.VarChar(255)
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
-  @@index([token])
+  @@index([email])
   @@index([expiresAt])
 }
 

@@ -13,18 +13,27 @@ export function ForgotPasswordForm() {
     setStatus("sending");
     setMessage("");
 
+    // Basic client-side validation
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setStatus("error");
+      setMessage("Please enter a valid email address.");
+      return;
+    }
+
     try {
       const res = await fetch("/api/auth/reset/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: trimmedEmail }),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
         setStatus("error");
-        setMessage(data.error || "Something went wrong. Please try again.");
+        // Show server error message if provided, else fallback
+        setMessage(data.error || "We couldn't process your request. Please try again.");
         return;
       }
 
@@ -32,7 +41,7 @@ export function ForgotPasswordForm() {
       setMessage(data.message || "If your email exists, you'll receive a reset link.");
     } catch {
       setStatus("error");
-      setMessage("Something went wrong. Please try again.");
+      setMessage("Network error. Please check your connection and try again.");
     }
   }
 

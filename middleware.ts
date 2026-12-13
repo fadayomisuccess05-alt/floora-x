@@ -14,6 +14,13 @@ const protectedRoutes = [
   "/trust",
 ];
 
+// Public auth routes that should never be redirected
+const publicAuthRoutes = [
+  "/login",
+  "/register",
+  "/forgot-password",
+];
+
 function isProtectedRoute(pathname: string): boolean {
   return protectedRoutes.some((route) => pathname.startsWith(route));
 }
@@ -22,12 +29,21 @@ function isAuthApiRoute(pathname: string): boolean {
   return pathname.startsWith("/api/auth/");
 }
 
+function isPublicAuthRoute(pathname: string): boolean {
+  return publicAuthRoutes.some((route) => pathname.startsWith(route));
+}
+
 // NextAuth v5 middleware: export the auth function directly
 export default auth((req) => {
   const pathname = req.nextUrl.pathname;
 
   // Skip NextAuth API routes entirely
   if (isAuthApiRoute(pathname)) {
+    return;
+  }
+
+  // Always allow public auth routes (login, register, forgot-password, reset)
+  if (isPublicAuthRoute(pathname)) {
     return;
   }
 
