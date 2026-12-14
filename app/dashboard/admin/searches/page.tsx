@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
+import TrendsChart from "@/components/TrendsChart";
 
 export default async function SearchIntelligencePage({
   searchParams,
@@ -480,46 +481,11 @@ export default async function SearchIntelligencePage({
       </section>
 
       {/* Chart.js */}
-      <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-8Qe5Uvl0PCmQe9A/VwCtvpfe+ij89vnVWoyk2Uu6GdgqJZC5x7O8XOjOyzJtY" crossOrigin="anonymous" />
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `
-            (function() {
-              const ctx = document.getElementById('trendsChart');
-              if (!ctx) return;
-              const data = ${JSON.stringify(
-                (dailyTrends as Array<{ date: string; count: bigint }>).reverse().map(d => ({
-                  date: d.date,
-                  count: Number(d.count)
-                }))
-              )};
-              new Chart(ctx, {
-                type: 'line',
-                data: {
-                  labels: data.map(d => d.date),
-                  datasets: [{
-                    label: 'Searches',
-                    data: data.map(d => d.count),
-                    borderColor: '#0f4c75',
-                    backgroundColor: 'rgba(15, 76, 117, 0.1)',
-                    tension: 0.3,
-                    fill: true,
-                    pointRadius: 3,
-                  }]
-                },
-                options: {
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  plugins: { legend: { display: false } },
-                  scales: {
-                    x: { ticks: { maxTicksLimit: 10 } },
-                    y: { beginAtZero: true }
-                  }
-                }
-              });
-            })();
-          `,
-        }}
+      <TrendsChart
+        data={(dailyTrends as Array<{ date: string; count: bigint }>).reverse().map((d) => ({
+          date: d.date,
+          count: Number(d.count),
+        }))}
       />
     </div>
   );
