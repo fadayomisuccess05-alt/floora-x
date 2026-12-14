@@ -6,10 +6,15 @@ import { AgentPromoBanner } from "@/components/AgentPromoBanner";
 
 export default function AgentDashboard() {
   const [bannerClosed, setBannerClosed] = useState(false);
+  const [lozengesPresent, setLozengesPresent] = useState(false);
+
+  useEffect(() => {
+    setLozengesPresent('lozenges' in document.documentElement.dataset);
+  }, []);
 
   return (
     <>
-      {!bannerClosed && !('lozenges' in document.documentElement.dataset) && (
+      {!bannerClosed && !lozengesPresent && (
         <AgentPromoBanner />
       )}
       <div className="space-y-6">
