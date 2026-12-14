@@ -211,7 +211,7 @@ export async function sendPasswordResetEmail(
     <div class="footer">
       <p class="footer-text">
         This email was sent to <strong>${to}</strong><br>
-        Questions? Contact <a href="mailto:levellinelimited@gmail.com" class="footer-link">LevelLine Limited</a>
+        Questions? Contact <a href="mailto:Support@floora-x.com" class="footer-link">Floora-X Support</a>
       </p>
     </div>
   </div>

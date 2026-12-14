@@ -8,6 +8,32 @@ import { parseFilters, searchProperties, type Fixed, type SP } from "@/lib/prope
 const input =
   "w-full rounded-xl border border-navy/15 bg-white px-3 py-2.5 text-sm text-navy placeholder:text-navy/40 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30";
 
+async function logSearch(filters: ReturnType<typeof parseFilters>, matchCount: number, hasResults: boolean) {
+  try {
+    // Use session ID for anonymous users
+    const sessionId = (await import("next/headers")).cookies().get("session-id")?.value;
+    await fetch("/api/search/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        keyword: filters.q,
+        location: filters.location,
+        category: filters.category,
+        propertyType: filters.propertyType,
+        transactionType: filters.transactionType,
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
+        bedrooms: filters.bedrooms,
+        matchCount,
+        hasResults,
+        sessionId,
+      }),
+    });
+  } catch {
+    // Silently fail - don't break search if logging fails
+  }
+}
+
 function pageHref(basePath: string, sp: SP, page: number) {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) {
@@ -57,6 +83,9 @@ export async function ListingsView({
     db.amenity.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" }, select: { slug: true, name: true } }),
     searchProperties(f, fixed),
   ]);
+
+  // Log the search (fire-and-forget, don't block the response)
+  logSearch(f, result.total, result.total > 0);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">

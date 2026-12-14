@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DirectoryView } from "@/components/DirectoryView";
 import { listAgencies } from "@/lib/professionals";
+import { AgentPromoBanner } from "@/components/AgentPromoBanner";
 
 export const metadata: Metadata = { title: "Real estate agencies in Nigeria" };
 
@@ -15,13 +16,16 @@ export default async function AgenciesPage({
   const data = await listAgencies(q, page);
 
   return (
-    <DirectoryView
-      title="Find an agency"
-      intro="Real estate agencies with live listings on Floora-X."
-      basePath="/agencies"
-      q={q}
-      page={page}
-      data={data}
-    />
+    <>
+      <AgentPromoBanner />
+      <DirectoryView
+        title="Find an agency"
+        intro="Real estate agencies with live listings on Floora-X."
+        basePath="/agencies"
+        q={q}
+        page={page}
+        data={data}
+      />
+    </>
   );
 }

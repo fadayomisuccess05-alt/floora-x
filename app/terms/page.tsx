@@ -236,7 +236,7 @@ export default function TermsPage() {
         <dl className="mt-4 space-y-2 text-ink/80">
           <div className="flex gap-4"><dt className="font-medium w-48">Business Name:</dt><dd>Floora-X</dd></div>
           <div className="flex gap-4"><dt className="font-medium w-48">Website:</dt><dd><a href="https://floora-x.com" className="text-teal hover:underline">https://floora-x.com</a></dd></div>
-          <div className="flex gap-4"><dt className="font-medium w-48">Email:</dt><dd>levellinelimited@gmail.com</dd></div>
+          <div className="flex gap-4"><dt className="font-medium w-48">Email:</dt><dd>Support@floora-x.com</dd></div>
           <div className="flex gap-4"><dt className="font-medium w-48">Phone:</dt><dd>08086530275</dd></div>
           <div className="flex gap-4"><dt className="font-medium w-48">Address:</dt><dd>Akobo Ojurin, Ibadan, Oyo State, Nigeria</dd></div>
         </dl>

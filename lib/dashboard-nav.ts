@@ -103,6 +103,9 @@ const items: Record<Role, string[]> = {
     "Blog Posts",
     "Blog Categories",
     "System Settings",
+    "Agent Promotions",
+    "Property Seeker Searches",
+    "Agent Referral Management",
   ],
 };
 
@@ -116,6 +119,9 @@ const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     "Listing Approvals": "/dashboard/admin/listings",
     "Duplicate Review": "/dashboard/admin/duplicates",
     Monetization: "/dashboard/admin/monetization",
+    "Agent Promotions": "/dashboard/admin/promotions",
+    "Property Seeker Searches": "/dashboard/admin/searches",
+    "Agent Referral Management": "/dashboard/admin/referrals",
     Notifications: "/dashboard/notifications",
     "Floora-Trust": "/dashboard/admin/trust",
     Messages: "/dashboard/admin/messages",

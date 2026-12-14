@@ -89,49 +89,59 @@ model MonetizationChangeLog {
   @@index([createdAt])
 }
 
+enum AgentPromoStatus {
+  NOT_ELIGIBLE
+  AWARDED
+  EXPIRED
+}
+
 model User {
-  id                       String                 @id @db.Uuid
+  id                       String                  @id @db.Uuid
   fullName                 String
-  email                    String                 @unique
-  phone                    String?                @unique
+  email                    String                  @unique
+  phone                    String?                 @unique
   accountType              AccountType
-  accountStatus            AccountStatus          @default(ACTIVE)
+  accountStatus            AccountStatus           @default(ACTIVE)
   profilePicture           String?
   state                    String?
   city                     String?
-  emailVerified            Boolean                @default(false)
-  phoneVerified            Boolean                @default(false)
+  emailVerified            Boolean                 @default(false)
+  phoneVerified            Boolean                 @default(false)
   lastLoginAt              DateTime?
-  createdAt                DateTime               @default(now())
-  updatedAt                DateTime               @updatedAt
-  passwordHash             String?                @db.VarChar(255)
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  passwordHash             String?                 @db.VarChar(255)
   adminReferralProgress    AdminReferralProgress?
   ownedAgencies            Agency[]
   agencyMemberships        AgencyMembership[]
   agentProfile             AgentProfile?
   auditLogs                AuditLog[]
   blogPosts                BlogPost[]
-  conversationsAsClient    Conversation[]         @relation("ConversationClient")
-  conversationsAsRecipient Conversation[]         @relation("ConversationRecipient")
+  conversationsAsClient    Conversation[]          @relation("ConversationClient")
+  conversationsAsRecipient Conversation[]          @relation("ConversationRecipient")
   favorites                Favorite[]
   follows                  Follow[]
-  inspectionsAsClient      Inspection[]           @relation("InspectionClient")
-  inspectionsAsRep         Inspection[]           @relation("InspectionRep")
+  inspectionsAsClient      Inspection[]            @relation("InspectionClient")
+  inspectionsAsRep         Inspection[]            @relation("InspectionRep")
   landlordProfile          LandlordProfile?
   messages                 Message[]
   notifications            Notification[]
-  offersAsClient           Offer[]                @relation("OfferClient")
-  offersAsRep              Offer[]                @relation("OfferRep")
+  offersAsClient           Offer[]                 @relation("OfferClient")
+  offersAsRep              Offer[]                 @relation("OfferRep")
   payments                 Payment[]
   properties               Property[]
   propertyAlerts           PropertyAlert[]
-  referralsReceived        Referral[]             @relation("ReferralsReceived")
-  referralsMade            Referral[]             @relation("ReferralsMade")
-  trustAsClient            TrustTransaction[]     @relation("TrustClient")
-  trustAsPayee             TrustTransaction[]     @relation("TrustPayee")
+  referralsReceived        Referral[]              @relation("ReferralsReceived")
+  referralsMade            Referral[]              @relation("ReferralsMade")
+  trustAsClient            TrustTransaction[]      @relation("TrustClient")
+  trustAsPayee             TrustTransaction[]      @relation("TrustPayee")
   verifications            Verification[]
   wallets                  Wallet[]
-  blogCategories           BlogCategory[]         @relation("BlogCategoryToUser")
+  blogCategories           BlogCategory[]          @relation("BlogCategoryToUser")
+  promoEligibleAt          DateTime?
+  promoAwardedAt           DateTime?
+  promoMonths              Int?
+  promoStatus              AgentPromoStatus        @default(NOT_ELIGIBLE)
 
   @@index([accountType])
 }
@@ -632,6 +642,29 @@ model AdminReferralProgress {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
   user                User      @relation(fields: [userId], references: [id])
+}
+
+model PropertySearch {
+  id              String   @id @default(cuid())
+  userId          String?  @db.Uuid
+  sessionId       String?
+  keyword         String?
+  location        String?
+  category        String?
+  propertyType    String?
+  transactionType String?
+  minPrice        BigInt?
+  maxPrice        BigInt?
+  bedrooms        Int?
+  matchCount      Int      @default(0)
+  hasResults      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([location])
+  @@index([category])
+  @@index([transactionType])
+  @@index([userId])
 }
 
 model PasswordResetToken {

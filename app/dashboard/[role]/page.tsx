@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth/server";
 import { roleSlug, roleLabel } from "@/lib/dashboard-nav";
+import { AgentPromoBanner } from "@/components/AgentPromoBanner";
 
 export default async function RoleDashboard({ params }: { params: Promise<{ role: string }> }) {
   const { role } = await params;
@@ -11,8 +12,11 @@ export default async function RoleDashboard({ params }: { params: Promise<{ role
     redirect(`/dashboard/${roleSlug[user.accountType]}`);
   }
 
+  const isAgent = user.accountType === "AGENT" || user.accountType === "AGENCY";
+
   return (
     <div className="space-y-6">
+      {isAgent && <AgentPromoBanner />}
       <div className="rounded-2xl bg-navy p-8 text-white">
         <h1 className="text-2xl font-bold !text-white md:text-3xl">Welcome, {user.fullName}</h1>
         <p className="mt-2 text-white/75">{roleLabel[user.accountType]} dashboard</p>

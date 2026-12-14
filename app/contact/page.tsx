@@ -26,7 +26,7 @@ export default function ContactPage() {
             </div>
             <div>
               <h3 className="font-semibold text-navy">Email</h3>
-              <p className="text-ink/75">levellinelimited@gmail.com</p>
+              <p className="text-ink/75">Support@floora-x.com</p>
             </div>
           </div>
           <div className="flex items-start gap-4">
