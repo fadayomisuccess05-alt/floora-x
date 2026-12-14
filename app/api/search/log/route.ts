@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
-export const dynamic = 'no-store';
+export const dynamic = 'force-dynamic';
 
 const SearchLogSchema = z.object({
   keyword: z.string().max(200).optional(),

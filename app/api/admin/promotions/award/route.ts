@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
-export const dynamic = 'no-store';
+export const dynamic = 'force-dynamic';
 
 const ParamSchema = z.object({
   agentId: z.string().uuid(),
