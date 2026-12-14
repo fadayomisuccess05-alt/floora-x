@@ -1,8 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Privacy Policy - Floora-X",
   description: "Read the Privacy Policy explaining how Floora-X collects, uses, stores and protects your information.",
+  alternates: { canonical: `${SITE_URL}/privacy` },
+  openGraph: { url: `${SITE_URL}/privacy` },
 };
 
 export default function PrivacyPage() {
@@ -175,7 +179,7 @@ export default function PrivacyPage() {
           If you have questions, concerns or requests regarding this Privacy Policy, please contact us:
         </p>
         <dl className="mt-4 space-y-2 text-ink/80">
-          <div className="flex gap-4"><dt className="font-medium w-48">Website:</dt><dd><a href="https://floora-x.com" className="text-teal hover:underline">https://floora-x.com</a></dd></div>
+          <div className="flex gap-4"><dt className="font-medium w-48">Website:</dt><dd><a href="https://www.floora-x.com" className="text-teal hover:underline">https://www.floora-x.com</a></dd></div>
           <div className="flex gap-4"><dt className="font-medium w-48">Email:</dt><dd>Support@floora-x.com</dd></div>
           <div className="flex gap-4"><dt className="font-medium w-48">Phone:</dt><dd>08086530275</dd></div>
           <div className="flex gap-4"><dt className="font-medium w-48">Address:</dt><dd>Akobo Ojurin, Ibadan, Oyo State, Nigeria</dd></div>

@@ -1,8 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Help Centre - Floora-X",
   description: "Find answers to frequently asked questions about using Floora-X property marketplace.",
+  alternates: { canonical: `${SITE_URL}/help` },
+  openGraph: { url: `${SITE_URL}/help` },
 };
 
 export default function HelpPage() {

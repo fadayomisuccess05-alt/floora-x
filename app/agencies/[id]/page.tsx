@@ -8,6 +8,7 @@ import { NO_FILTERS } from "@/lib/professionals";
 import { PropertyGrid } from "@/components/PropertyGrid";
 import { VerifiedBadges } from "@/components/VerifiedBadges";
 import { FollowButton } from "@/components/FollowButton";
+import { SITE_URL } from "@/lib/site";
 
 async function loadAgency(id: string) {
   const a = await db.agency.findUnique({
@@ -19,7 +20,13 @@ async function loadAgency(id: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const a = await loadAgency((await params).id);
-  return { title: a ? `${a.name}, real estate agency` : "Agency not found" };
+  if (!a) return { title: "Agency not found" };
+  const canonical = `${SITE_URL}/agencies/${a.id}`;
+  return {
+    title: `${a.name}, real estate agency`,
+    alternates: { canonical },
+    openGraph: { url: canonical },
+  };
 }
 
 export default async function AgencyProfilePage({ params }: { params: Promise<{ id: string }> }) {

@@ -8,6 +8,7 @@ import { NO_FILTERS, UUID_RE } from "@/lib/professionals";
 import { PropertyGrid } from "@/components/PropertyGrid";
 import { VerifiedBadges } from "@/components/VerifiedBadges";
 import { FollowButton } from "@/components/FollowButton";
+import { SITE_URL } from "@/lib/site";
 
 async function loadAgent(id: string) {
   if (!UUID_RE.test(id)) return null;
@@ -19,7 +20,13 @@ async function loadAgent(id: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const a = await loadAgent((await params).id);
-  return { title: a ? `${a.fullName}, real estate agent` : "Agent not found" };
+  if (!a) return { title: "Agent not found" };
+  const canonical = `${SITE_URL}/agents/${a.id}`;
+  return {
+    title: `${a.fullName}, real estate agent`,
+    alternates: { canonical },
+    openGraph: { url: canonical },
+  };
 }
 
 export default async function AgentProfilePage({ params }: { params: Promise<{ id: string }> }) {

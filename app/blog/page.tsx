@@ -1,15 +1,18 @@
 import { Metadata } from "next";
 import { formatDate, makeExcerpt, getPublishedPosts, getCategoriesWithCounts } from "@/lib/blog";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Blog | Floora-X",
   description:
     "Real estate insights, market trends, and guides for buyers, tenants, landlords, and agents in Nigeria.",
+  alternates: { canonical: `${SITE_URL}/blog` },
   openGraph: {
     title: "Blog | Floora-X",
     description:
       "Real estate insights, market trends, and guides for buyers, tenants, landlords, and agents in Nigeria.",
     type: "website",
+    url: `${SITE_URL}/blog`,
   },
 };
 

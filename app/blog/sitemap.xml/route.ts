@@ -1,7 +1,8 @@
 import { getAllPostSlugs, BLOG_BASE } from "@/lib/blog";
+import { SITE_URL } from "@/lib/site";
 
 export async function GET() {
-  const base = BLOG_BASE;
+  const base = SITE_URL;
   const iso = (d: Date) => d.toISOString();
 
   let posts: Awaited<ReturnType<typeof getAllPostSlugs>> = [];

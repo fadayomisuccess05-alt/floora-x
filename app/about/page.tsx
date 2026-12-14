@@ -1,8 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "About Floora-X",
   description: "Learn about Floora-X, Nigeria's trusted property marketplace connecting buyers, tenants, agents, and property owners.",
+  alternates: { canonical: `${SITE_URL}/about` },
+  openGraph: { url: `${SITE_URL}/about` },
 };
 
 export default function AboutPage() {

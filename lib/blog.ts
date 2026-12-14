@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { SITE_URL } from "@/lib/site";
 
 export function slugify(text: string): string {
   return text
@@ -30,7 +31,7 @@ export function formatDate(dateStr: string | Date): string {
   });
 }
 
-export const BLOG_BASE = "https://floora-x.vercel.app";
+export const BLOG_BASE = SITE_URL;
 
 export function getCanonicalUrl(slug: string): string {
   return `${BLOG_BASE}/blog/${slug}`;

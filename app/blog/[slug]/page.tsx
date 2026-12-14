@@ -1,7 +1,8 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { getPostBySlug, getAllPostSlugs, formatDate, makeExcerpt, getRelatedPosts, BLOG_BASE } from "@/lib/blog";
+import { getPostBySlug, getAllPostSlugs, formatDate, makeExcerpt, getRelatedPosts, getCanonicalUrl } from "@/lib/blog";
+import { SITE_URL } from "@/lib/site";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const title = post.title;
   const description = makeExcerpt(post.content, post.excerpt, 160);
-  const canonical = `${BLOG_BASE}/blog/${post.slug}`;
+  const canonical = getCanonicalUrl(post.slug);
   const image = post.featuredImageUrl ?? undefined;
 
   return {
@@ -49,7 +50,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function BlogPostSchema({ post }: { post: NonNullable<Awaited<ReturnType<typeof getPostBySlug>>> }) {
+function BlogPostSchema({ post, canonical }: { post: NonNullable<Awaited<ReturnType<typeof getPostBySlug>>>; canonical: string }) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -68,12 +69,12 @@ function BlogPostSchema({ post }: { post: NonNullable<Awaited<ReturnType<typeof 
       name: "Floora-X",
       logo: {
         "@type": "ImageObject",
-        url: "https://floora-x.vercel.app/icon-512.png",
+        url: `${SITE_URL}/icon-512.png`,
       },
     },
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": `${BLOG_BASE}/blog/${post.slug}`,
+      "@id": canonical,
     },
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />;
@@ -86,9 +87,10 @@ export default async function BlogPostPage({ params }: PageProps) {
 
   const related = await getRelatedPosts(post.id, post.categoryId, 3).catch(() => []);
 
+  const canonical = getCanonicalUrl(post.slug);
   return (
     <article className="mx-auto max-w-3xl px-4 py-12 space-y-8">
-      <BlogPostSchema post={post} />
+      <BlogPostSchema post={post} canonical={canonical} />
 
       <header className="space-y-4">
         {post.category && (

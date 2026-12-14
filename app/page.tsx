@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { PropertyGrid } from "@/components/PropertyGrid";
 import { searchProperties } from "@/lib/properties/queries";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = {
+  alternates: { canonical: SITE_URL },
+  openGraph: { url: SITE_URL },
+};
 
 const divisions = [
   {

@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import { DirectoryView } from "@/components/DirectoryView";
 import { listAgents } from "@/lib/professionals";
 import { AgentPromoBanner } from "@/components/AgentPromoBanner";
+import { SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Find a real estate agent in Nigeria" };
+export const metadata: Metadata = {
+  title: "Find a real estate agent in Nigeria",
+  alternates: { canonical: `${SITE_URL}/agents` },
+  openGraph: { url: `${SITE_URL}/agents` },
+};
 
 export default async function AgentsPage({
   searchParams,

@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { ConfirmProvider } from "@/components/ConfirmDialog";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { AuthProvider } from "@/components/AuthProvider";
+import { SITE_URL } from "@/lib/site";
 
 const sora = Sora({
   subsets: ["latin"],
@@ -19,6 +20,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Floora-X | Nigeria's property marketplace",
     template: "%s | Floora-X",

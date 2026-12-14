@@ -12,6 +12,34 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      // Apex domain -> www
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "floora-x.com",
+          },
+        ],
+        destination: "https://www.floora-x.com/:path*",
+        permanent: true,
+      },
+      // Vercel deployment domain -> www
+      {
+        source: "/:path*",
+        has: [
+          {
+            type: "host",
+            value: "floora-x.vercel.app",
+          },
+        ],
+        destination: "https://www.floora-x.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

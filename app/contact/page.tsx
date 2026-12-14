@@ -1,8 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/site";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Contact Floora-X",
   description: "Get in touch with the Floora-X team. We're here to help with your property marketplace questions.",
+  alternates: { canonical: `${SITE_URL}/contact` },
+  openGraph: { url: `${SITE_URL}/contact` },
 };
 
 export default function ContactPage() {

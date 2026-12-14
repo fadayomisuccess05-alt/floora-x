@@ -17,6 +17,7 @@ import { FollowButton } from "@/components/FollowButton";
 import { InspectionBox } from "@/components/InspectionBox";
 import { fmtLagos, lagosMin } from "@/lib/inspections/time";
 import { OfferBox } from "@/components/OfferBox";
+import { SITE_URL } from "@/lib/site";
 
 const FURNISHING: Record<string, string> = {
   UNFURNISHED: "Unfurnished",
@@ -43,10 +44,13 @@ export async function generateMetadata({
     },
   });
   if (!p) return { title: "Property not found" };
+  const canonical = `${SITE_URL}/property/${id}`;
   return {
     title: p.title,
     description: p.description.slice(0, 160),
+    alternates: { canonical },
     openGraph: {
+      url: canonical,
       images: p.media[0] ? [publicMediaUrl(p.media[0].storageKey)] : [],
     },
   };
