@@ -11,16 +11,13 @@ const input =
 async function logSearch(filters: ReturnType<typeof parseFilters>, matchCount: number, hasResults: boolean) {
   try {
     // Use session ID for anonymous users
-    const sessionId = (await import("next/headers")).cookies().get("session-id")?.value;
+    const sessionId = (await (await import("next/headers")).cookies()).get("session-id")?.value;
     await fetch("/api/search/log", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         keyword: filters.q,
-        location: filters.location,
         category: filters.category,
-        propertyType: filters.propertyType,
-        transactionType: filters.transactionType,
         minPrice: filters.minPrice,
         maxPrice: filters.maxPrice,
         bedrooms: filters.bedrooms,

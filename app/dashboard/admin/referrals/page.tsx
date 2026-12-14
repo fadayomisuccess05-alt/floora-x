@@ -121,7 +121,7 @@ export default async function AdminReferralsPage({
     const total = referrals.length;
     const successful = referrals.filter((r) => r.status === "QUALIFIED" || r.status === "REWARDED").length;
     const pending = referrals.filter((r) => r.status === "PENDING" || r.status === "REGISTERED" || r.status === "VERIFIED").length;
-    const rejected = referrals.filter((r) => r.status === "REJECTED" || r.status === "EXPIRED").length;
+    const rejected = referrals.filter((r) => r.status !== "QUALIFIED" && r.status !== "REWARDED" && r.status !== "PENDING" && r.status !== "REGISTERED" && r.status !== "VERIFIED").length;
     const rewardsEarned = referrals.filter((r) => r.rewardAmount).reduce((s, r) => s + (r.rewardAmount ?? 0), 0);
     const agentReferrals = referrals.filter((r) => r.referred?.accountType === "AGENT" && (r.status === "QUALIFIED" || r.status === "REWARDED")).length;
     const agencyReferrals = referrals.filter((r) => r.referred?.accountType === "AGENCY" && (r.status === "QUALIFIED" || r.status === "REWARDED")).length;
