@@ -32,3 +32,104 @@ h3 {
   color: var(--color-navy);
   letter-spacing: -0.02em;
 }
+
+/* Custom scrollbar styles for navigation dropdowns */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(11, 37, 69, 0.2) transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: rgba(11, 37, 69, 0.2);
+  border-radius: 3px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(11, 37, 69, 0.35);
+}
+
+/* Dropdown animations */
+@keyframes dropdownSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-dropdown-slide {
+  animation: dropdownSlide 180ms ease-out;
+}
+
+.animate-slide-down {
+  animation: slideDown 180ms ease-out;
+}
+
+/* Smooth transitions for navigation */
+.nav-transition {
+  transition: all 200ms ease;
+}
+
+.nav-link {
+  @apply px-4 py-2.5 text-sm font-medium text-navy/80 rounded-xl transition-all duration-200;
+}
+
+.nav-link:hover {
+  @apply text-teal bg-mist;
+}
+
+.dropdown-trigger {
+  @apply flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-200;
+}
+
+.dropdown-trigger:hover {
+  @apply text-teal bg-mist;
+}
+
+.dropdown-trigger-open {
+  @apply text-teal bg-mist;
+}
+
+.dropdown-content {
+  @apply absolute z-50 mt-1.5 min-w-[240px] max-h-[calc(100vh-7rem)] rounded-2xl border border-navy/10 bg-white p-2 shadow-xl overflow-y-auto scrollbar-thin;
+  animation: dropdownSlide 180ms ease-out;
+}
+
+.dropdown-item {
+  @apply block w-full rounded-lg px-3 py-2.5 text-sm font-medium text-navy/80 transition-all duration-150;
+}
+
+.dropdown-item:hover {
+  @apply bg-teal/10 text-teal;
+}
+
+.dropdown-section-label {
+  @apply px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-navy/45;
+}
+
+.dropdown-divider {
+  @apply border-t border-navy/10 my-1.5;
+}

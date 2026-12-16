@@ -3,6 +3,8 @@ import { DirectoryView } from "@/components/DirectoryView";
 import { listAgencies } from "@/lib/professionals";
 import { AgentPromoBanner } from "@/components/AgentPromoBanner";
 import { SITE_URL } from "@/lib/site";
+import { Breadcrumb } from "@/components/Breadcrumb";
+import { getCurrentUser } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
   title: "Real estate agencies in Nigeria",
@@ -20,9 +22,14 @@ export default async function AgenciesPage({
   const page = Math.min(500, Math.max(1, parseInt((Array.isArray(sp.page) ? sp.page[0] : sp.page) ?? "1", 10) || 1));
   const data = await listAgencies(q, page);
 
+  // Don't show promo banner for agents/agencies
+  const user = await getCurrentUser();
+  const showPromo = !user || (user.accountType !== "AGENT" && user.accountType !== "AGENCY");
+
   return (
-    <>
-      <AgentPromoBanner />
+    <div className="mx-auto max-w-6xl px-4 py-10">
+      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Agencies", href: "/agencies" }]} />
+      {showPromo && <AgentPromoBanner />}
       <DirectoryView
         title="Find an agency"
         intro="Real estate agencies with live listings on Floora-X."
@@ -31,6 +38,6 @@ export default async function AgenciesPage({
         page={page}
         data={data}
       />
-    </>
+    </div>
   );
 }

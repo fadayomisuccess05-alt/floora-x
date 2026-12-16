@@ -9,6 +9,7 @@ import { PropertyGrid } from "@/components/PropertyGrid";
 import { VerifiedBadges } from "@/components/VerifiedBadges";
 import { FollowButton } from "@/components/FollowButton";
 import { SITE_URL } from "@/lib/site";
+import { ProfessionalBreadcrumb } from "@/components/Breadcrumb";
 
 async function loadAgency(id: string) {
   const a = await db.agency.findUnique({
@@ -53,6 +54,8 @@ export default async function AgencyProfilePage({ params }: { params: Promise<{ 
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <ProfessionalBreadcrumb type="agency" name={agency.name} location={place} />
+
       <div className="flex flex-wrap items-start gap-6 rounded-3xl border border-navy/10 bg-white p-6 md:p-8">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy text-3xl font-bold text-white">
           {agency.name.trim().charAt(0).toUpperCase()}

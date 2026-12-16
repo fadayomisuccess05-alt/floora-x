@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import { getPostBySlug, getAllPostSlugs, formatDate, makeExcerpt, getRelatedPosts, getCanonicalUrl } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
+import { BlogBreadcrumb } from "@/components/Breadcrumb";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -91,6 +92,12 @@ export default async function BlogPostPage({ params }: PageProps) {
   return (
     <article className="mx-auto max-w-3xl px-4 py-12 space-y-8">
       <BlogPostSchema post={post} canonical={canonical} />
+
+      <BlogBreadcrumb
+        postTitle={post.title}
+        categoryName={post.category?.name}
+        categorySlug={post.category?.slug}
+      />
 
       <header className="space-y-4">
         {post.category && (

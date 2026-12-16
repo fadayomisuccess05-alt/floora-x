@@ -7,9 +7,9 @@ export const metadata: Metadata = { title: "Log in" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ message?: string }>;
+  searchParams: Promise<{ message?: string; error?: string }>;
 }) {
-  const { message } = await searchParams;
+  const { message, error } = await searchParams;
   return (
     <div className="mx-auto max-w-md px-4 py-14">
       <h1 className="text-3xl font-bold">Welcome back</h1>
@@ -23,8 +23,13 @@ export default async function LoginPage({
           Your password has been reset. Please log in with your new password.
         </p>
       )}
+      {error === "CredentialsSignin" && (
+        <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          Invalid email or password. Please check your details and try again.
+        </p>
+      )}
       <div className="mt-6 rounded-2xl border border-navy/10 bg-white p-6 md:p-8">
-        <LoginForm />
+        <LoginForm initialError={error === "CredentialsSignin"} />
       </div>
       <p className="mt-4 text-center text-sm text-ink/70">
         <Link href="/forgot-password" className="font-semibold text-teal hover:underline">Forgot your password?</Link>

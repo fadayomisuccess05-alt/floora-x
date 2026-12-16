@@ -18,6 +18,7 @@ import { InspectionBox } from "@/components/InspectionBox";
 import { fmtLagos, lagosMin } from "@/lib/inspections/time";
 import { OfferBox } from "@/components/OfferBox";
 import { SITE_URL } from "@/lib/site";
+import { PropertyBreadcrumb } from "@/components/Breadcrumb";
 
 const FURNISHING: Record<string, string> = {
   UNFURNISHED: "Unfurnished",
@@ -220,19 +221,12 @@ export default async function PropertyPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <nav className="mb-4 text-sm text-ink/60">
-        <Link href="/" className="hover:text-teal">
-          Home
-        </Link>{" "}
-        /{" "}
-        <Link
-          href={p.transactionType === "FOR_SALE" ? "/buy" : "/rent"}
-          className="hover:text-teal"
-        >
-          {p.transactionType === "FOR_SALE" ? "Buy" : "Rent"}
-        </Link>{" "}
-        / <span>{p.city}</span>
-      </nav>
+      <PropertyBreadcrumb
+        propertyId={p.id}
+        propertyTitle={p.title}
+        categoryName={p.category.name}
+        transactionType={p.transactionType}
+      />
 
       <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">

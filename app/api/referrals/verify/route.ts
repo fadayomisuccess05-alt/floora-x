@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processReferralVerification } from "@/lib/referrals";
+import { requireUser } from "@/lib/auth/server";
 
 export async function POST(req: NextRequest) {
   try {
+    await requireUser(['AGENT']); // Only agents can verify referrals
+
     const { userId } = await req.json();
 
     if (!userId) {

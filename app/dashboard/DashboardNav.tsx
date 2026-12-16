@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { logout } from "@/app/login/actions";
 
-type Item = { label: string; href?: string; badge?: number };
+type Item = { label: string; href?: string; badge?: number; section?: string };
 
 // The most specific link that matches the current page is the active one
 function activeHref(items: Item[], pathname: string) {
@@ -47,7 +47,17 @@ export function DashboardNav({ items, name, role }: { items: Item[]; name: strin
 
   const list = (
     <ul className="space-y-1">
-      {items.map((item) => {
+      {items.map((item, idx) => {
+        // Section header
+        if (item.section === "header" && !item.href) {
+          return (
+            <li key={`section-${idx}`} className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-navy/45 border-t border-navy/10 mt-2">
+              {item.label}
+            </li>
+          );
+        }
+
+        // Item without href (placeholder)
         if (!item.href) {
           return (
             <li key={item.label} className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm text-navy/45">
@@ -56,6 +66,7 @@ export function DashboardNav({ items, name, role }: { items: Item[]; name: strin
             </li>
           );
         }
+
         const isActive = item.href === active;
         return (
           <li key={item.label}>

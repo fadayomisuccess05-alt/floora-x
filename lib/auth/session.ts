@@ -10,7 +10,8 @@ export function useAuth() {
   const user = session?.user;
 
   const login = async (email: string, password: string) => {
-    const result = await signIn("credentials", { email, password });
+    // redirect: false keeps failures on the login page instead of NextAuth's error page
+    const result = await signIn("credentials", { email, password, redirect: false });
     return result;
   };
 

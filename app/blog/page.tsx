@@ -1,18 +1,30 @@
 import { Metadata } from "next";
 import { formatDate, makeExcerpt, getPublishedPosts, getCategoriesWithCounts } from "@/lib/blog";
 import { SITE_URL } from "@/lib/site";
+import { Breadcrumb } from "@/components/Breadcrumb";
 
 export const metadata: Metadata = {
-  title: "Blog | Floora-X",
+  title: "Floora-X Real Estate Blog | Property News, Guides & Insights in Nigeria",
   description:
-    "Real estate insights, market trends, and guides for buyers, tenants, landlords, and agents in Nigeria.",
+    "Explore the Floora-X real estate blog for Nigerian property news, buying and renting guides, investment tips, property management advice and expert insights.",
   alternates: { canonical: `${SITE_URL}/blog` },
   openGraph: {
-    title: "Blog | Floora-X",
+    title: "Floora-X Real Estate Blog | Property News, Guides & Insights in Nigeria",
     description:
-      "Real estate insights, market trends, and guides for buyers, tenants, landlords, and agents in Nigeria.",
+      "Explore the Floora-X real estate blog for Nigerian property news, buying and renting guides, investment tips, property management advice and expert insights.",
     type: "website",
     url: `${SITE_URL}/blog`,
+    siteName: "Floora-X",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Floora-X Real Estate Blog | Property News, Guides & Insights in Nigeria",
+    description:
+      "Explore the Floora-X real estate blog for Nigerian property news, buying and renting guides, investment tips, property management advice and expert insights.",
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 
@@ -41,6 +53,7 @@ export default async function BlogIndexPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 space-y-10">
+      <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Blog", href: "/blog" }]} />
       <header className="space-y-3">
         <h1 className="text-3xl md:text-4xl font-bold text-navy">Blog</h1>
         <p className="text-lg text-ink/70 max-w-2xl">

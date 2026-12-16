@@ -9,6 +9,7 @@ import { PropertyGrid } from "@/components/PropertyGrid";
 import { VerifiedBadges } from "@/components/VerifiedBadges";
 import { FollowButton } from "@/components/FollowButton";
 import { SITE_URL } from "@/lib/site";
+import { ProfessionalBreadcrumb } from "@/components/Breadcrumb";
 
 async function loadAgent(id: string) {
   if (!UUID_RE.test(id)) return null;
@@ -53,6 +54,8 @@ export default async function AgentProfilePage({ params }: { params: Promise<{ i
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
+      <ProfessionalBreadcrumb type="agent" name={agent.fullName} location={place} />
+
       <div className="flex flex-wrap items-start gap-6 rounded-3xl border border-navy/10 bg-white p-6 md:p-8">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-navy text-3xl font-bold text-white">
           {agent.fullName.trim().charAt(0).toUpperCase()}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { requireUser } from '@/lib/auth/server';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -9,8 +10,8 @@ const ParamSchema = z.object({
   agentId: z.string().uuid(),
 });
 
-export async function POST(req: Request) {
-  try {
+await requireUser(['ADMIN']);
+
     const body = ParamSchema.parse(await req.json());
 
     const agent = await db.user.findUnique({
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
         createdAt: true,
         agentProfile: true,
       },
-    });
+    );
 
     if (!agent) {
       return NextResponse.json(

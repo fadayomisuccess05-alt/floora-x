@@ -12,12 +12,9 @@ export async function GET() {
     // tables may not exist before migration
   }
 
+  // Blog-specific URLs only (root sitemap handles /buy, /rent, /agents, /agencies)
   const staticUrls = [
     { url: `${base}/blog`, changefreq: "daily", priority: 1.0, lastmod: new Date().toISOString() },
-    { url: `${base}/buy`, changefreq: "daily", priority: 0.8, lastmod: new Date().toISOString() },
-    { url: `${base}/rent`, changefreq: "daily", priority: 0.8, lastmod: new Date().toISOString() },
-    { url: `${base}/agents`, changefreq: "weekly", priority: 0.7, lastmod: new Date().toISOString() },
-    { url: `${base}/agencies`, changefreq: "weekly", priority: 0.7, lastmod: new Date().toISOString() },
   ];
 
   const postUrls = posts.map((p) => ({
@@ -27,7 +24,25 @@ export async function GET() {
     priority: 0.6,
   }));
 
-  const allUrls = [...staticUrls, ...postUrls];
+  // Blog category pages
+  let categoryUrls: { url: string; changefreq: string; priority: number; lastmod: string }[] = [];
+  try {
+    const { db } = await import("@/lib/db");
+    const categories = await db.blogCategory.findMany({
+      where: { posts: { some: { status: "PUBLISHED" } } },
+      select: { slug: true },
+    });
+    categoryUrls = categories.map((c) => ({
+      url: `${base}/blog?category=${c.slug}`,
+      lastmod: new Date().toISOString(),
+      changefreq: "weekly",
+      priority: 0.4,
+    }));
+  } catch {
+    // Ignore errors
+  }
+
+  const allUrls = [...staticUrls, ...postUrls, ...categoryUrls];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
