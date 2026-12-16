@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await requireUser(['ADMIN']);
-  try {
+
     // Get total active agents
     const totalAgents = await db.user.count({
       where: { accountType: 'AGENT' },

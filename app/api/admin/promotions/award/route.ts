@@ -10,7 +10,9 @@ const ParamSchema = z.object({
   agentId: z.string().uuid(),
 });
 
-await requireUser(['ADMIN']);
+export async function POST(req: Request) {
+  try {
+    await requireUser(['ADMIN']);
 
     const body = ParamSchema.parse(await req.json());
 
@@ -27,7 +29,7 @@ await requireUser(['ADMIN']);
         createdAt: true,
         agentProfile: true,
       },
-    );
+    });
 
     if (!agent) {
       return NextResponse.json(
