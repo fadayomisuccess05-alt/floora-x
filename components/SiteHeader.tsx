@@ -9,7 +9,12 @@ import { NavDropdown, type NavDropdownGroup } from "./NavDropdown";
 import { publicNavItems, getRoleNavItems, navGroups, dashboardRoutes } from "@/lib/nav-config";
 import type { Role } from "@/lib/auth/types";
 
-export default function SiteHeader() {
+export type SiteHeaderProps = {
+  /** Blog categories (from the DB) shown in the Blog dropdown. Empty → just link to /blog */
+  blogCategories?: { name: string; slug: string }[];
+};
+
+export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
   const { data: session, status } = useSession();
   const user = session?.user;
   const role = (user?.accountType as Role) ?? null;
@@ -23,6 +28,23 @@ export default function SiteHeader() {
   // Determine navigation items based on auth state and role
   const navItems = user ? getRoleNavItems(role!) : publicNavItems;
   const dashboardHref = user && role ? dashboardRoutes[role] : "/dashboard";
+
+  // Blog dropdown shows the real categories from the DB (fallback: just the blog link)
+  const liveNavGroups = {
+    ...navGroups,
+    blog: [
+      {
+        label: "Categories",
+        items: [
+          ...blogCategories.map(
+            (c) => ({ type: "link" as const, label: c.name, href: `/blog?category=${c.slug}` })
+          ),
+          ...(blogCategories.length ? ([{ type: "divider" as const }] as NavDropdownGroup["items"]) : []),
+          { type: "link" as const, label: "All Blog Posts", href: "/blog" },
+        ],
+      },
+    ] as NavDropdownGroup[],
+  };
 
   const handleOpenDropdown = (key: string) => {
     setActiveDropdown(key);
@@ -84,7 +106,7 @@ export default function SiteHeader() {
         {/* Desktop: Main navigation with dropdowns */}
         <nav className="hidden items-center gap-0.5 md:flex flex-1 justify-center" aria-label="Main navigation">
           {navItems.map((item) => {
-            const groups = navGroups[item.key as keyof typeof navGroups];
+            const groups = liveNavGroups[item.key as keyof typeof navGroups];
             if (item.hasDropdown && groups) {
               return (
                 <NavDropdown
@@ -201,7 +223,7 @@ export default function SiteHeader() {
             {/* Drawer content */}
             <nav className="flex-1 overflow-y-auto p-4 space-y-6" aria-label="Mobile navigation">
               {navItems.map((item) => {
-                const groups = navGroups[item.key as keyof typeof navGroups];
+                const groups = liveNavGroups[item.key as keyof typeof navGroups];
                 if (item.hasDropdown && groups) {
                   return (
                     <NavDropdown

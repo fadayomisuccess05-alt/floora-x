@@ -106,6 +106,24 @@ export async function getCategoriesWithCounts() {
     .filter((c) => c.count > 0);
 }
 
+export type NavBlogCategory = { name: string; slug: string };
+
+/**
+ * Categories for the site-header Blog dropdown: only categories that have at
+ * least one published post, most-used first, capped so the dropdown stays tidy.
+ */
+export async function getBlogNavCategories(): Promise<NavBlogCategory[]> {
+  const cats = await db.blogCategory.findMany({
+    orderBy: { name: "asc" },
+    include: { _count: { select: { posts: { where: { status: "PUBLISHED" } } } } },
+  });
+  return cats
+    .filter((c) => c._count.posts > 0)
+    .sort((a, b) => b._count.posts - a._count.posts)
+    .slice(0, 10)
+    .map((c) => ({ name: c.name, slug: c.slug }));
+}
+
 export async function getAllPostSlugs() {
   return db.blogPost.findMany({
     where: { status: "PUBLISHED" },

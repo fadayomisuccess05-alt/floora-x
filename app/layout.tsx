@@ -7,6 +7,7 @@ import { ConfirmProvider } from "@/components/ConfirmDialog";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { AuthProvider } from "@/components/AuthProvider";
 import { SITE_URL } from "@/lib/site";
+import { getBlogNavCategories, type NavBlogCategory } from "@/lib/blog";
 
 const sora = Sora({
   subsets: ["latin"],
@@ -38,11 +39,21 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+async function getBlogNavCategoriesSafe(): Promise<NavBlogCategory[]> {
+  try {
+    return await getBlogNavCategories();
+  } catch {
+    // DB may not have blog tables before migration — header works without categories
+    return [];
+  }
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const blogNavCategories = await getBlogNavCategoriesSafe();
   return (
     <html
       lang="en"
@@ -56,7 +67,7 @@ export default function RootLayout({
         <AuthProvider>
           <ConfirmProvider>
             <ServiceWorkerRegistration />
-            <SiteHeader />
+            <SiteHeader blogCategories={blogNavCategories} />
             <main className="flex-1">{children}</main>
             <SiteFooter />
           </ConfirmProvider>
