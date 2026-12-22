@@ -191,6 +191,7 @@ export const dashboardSections: Record<Role, { label: string; items: string[] }[
       label: "Properties",
       items: [
         "Property Management",
+        "Post Property",
         "Listing Approvals",
         "Duplicate Review",
       ],
@@ -252,6 +253,7 @@ export const itemLinks: Partial<Record<Role, Record<string, string>>> = {
     "User Management": "/dashboard/admin/users",
     Verification: "/dashboard/admin/verification",
     "Property Management": "/dashboard/admin/listings",
+    "Post Property": "/dashboard/admin/listings/post",
     "Listing Approvals": "/dashboard/admin/listings",
     "Duplicate Review": "/dashboard/admin/duplicates",
     Monetization: "/dashboard/admin/monetization",

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createListing, getPropertyUploadUrls, finalizeListing } from "../actions";
 import { getEditUploadUrls, saveListing } from "../edit-actions";
 import { propertySchema, TRANSACTION_OPTIONS } from "@/lib/properties/schema";
 import { NIGERIAN_STATES } from "@/lib/nigeria";
+import { getLGAs, getCities } from "@/lib/nigeria-api";
 import { compressImage } from "@/lib/verification/image";
 import { createClient } from "@/lib/supabase/client";
 
@@ -117,11 +118,40 @@ export function PropertyForm({
   const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const set = <K extends keyof FormInitial>(k: K, v: FormInitial[K]) => setF((p) => ({ ...p, [k]: v }));
+  const [lgas, setLgas] = useState<string[]>([]);
+  const [cities, setCities] = useState<string[]>([]);
+  const [loadingLgas, setLoadingLgas] = useState(false);
+  const [loadingCities, setLoadingCities] = useState(false);
+
+  useEffect(() => {
+    if (f.state) {
+      setLoadingLgas(true);
+      getLGAs(f.state).then((data) => {
+        setLgas(data);
+        setLoadingLgas(false);
+      });
+    } else {
+      setLgas([]);
+    }
+  }, [f.state]);
+
+  useEffect(() => {
+    if (f.state && f.lga) {
+      setLoadingCities(true);
+      getCities(f.state, f.lga).then((data) => {
+        setCities(data);
+        setLoadingCities(false);
+      });
+    } else {
+      setCities([]);
+    }
+  }, [f.state, f.lga]);
   const category = categories.find((c) => c.id === f.categoryId);
   const showRooms = category?.hasRooms ?? true;
   const isSale = f.transactionType === "FOR_SALE";
   const priceNum = int(f.price);
+
+  const set = (field: keyof FormInitial, value: any) => setF((prev) => ({ ...prev, [field]: value } as FormInitial));
 
   function changeTransaction(v: string) {
     setF((p) => ({
@@ -312,21 +342,34 @@ export function PropertyForm({
       <Section title="Location">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="State">
-            <select className={input} value={f.state} onChange={(e) => set("state", e.target.value)}>
+            <select className={input} value={f.state} onChange={(e) => {
+              set("state", e.target.value);
+              set("lga", "");
+              set("city", "");
+              set("neighbourhood", "");
+            }}>
               <option value="">Choose a state</option>
               {NIGERIAN_STATES.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
           </Field>
-          <Field label="Local government area (optional)">
-            <input className={input} value={f.lga} onChange={(e) => set("lga", e.target.value)} />
+          <Field label="Local Government Area (LGA)">
+            <select className={input} value={f.lga} onChange={(e) => {
+              set("lga", e.target.value);
+              set("city", "");
+            }} disabled={!f.state || loadingLgas}>
+              <option value="">{loadingLgas ? "Loading LGAs..." : "Select LGA (optional)"}</option>
+              {lgas.map((l) => (
+                <option key={l} value={l}>{l}</option>
+              ))}
+            </select>
           </Field>
-          <Field label="City or town">
-            <input className={input} value={f.city} onChange={(e) => set("city", e.target.value)} />
+          <Field label="City or Town">
+            <input className={input} value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Ikeja or Warri" />
           </Field>
           <Field label="Neighbourhood (optional)">
-            <input className={input} value={f.neighbourhood} onChange={(e) => set("neighbourhood", e.target.value)} />
+            <input className={input} value={f.neighbourhood} onChange={(e) => set("neighbourhood", e.target.value)} placeholder="e.g. GRA or Lekki Phase 1" />
           </Field>
         </div>
         <Field label="Street address (optional)">

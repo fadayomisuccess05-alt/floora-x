@@ -27,7 +27,7 @@ export default function SitemapPage() {
         { label: "Land Lease", href: "/rent?category=land" },
         { label: "Commercial Property for Rent", href: "/rent?category=commercial" },
         { label: "All Shortlets", href: "/shortlet" },
-        { label: "Shortlets in Lekki and Environs", href: "/shortlet?location=lekki" },
+        { label: "Shortlets in Ibadan and Environs", href: "/shortlet?location=ibadan" },
         { label: "Shortlets in Lagos", href: "/shortlet?location=lagos" },
         { label: "Shortlets in Abuja", href: "/shortlet?location=abuja" },
       ],

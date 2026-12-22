@@ -36,7 +36,7 @@ export const navGroups = {
     {
       label: "Popular Locations",
       items: [
-        { type: "link" as const, label: "Shortlets in Lekki and Environs", href: "/shortlet?location=lekki" },
+        { type: "link" as const, label: "Shortlets in Ibadan and Environs", href: "/shortlet?location=ibadan" },
         { type: "link" as const, label: "Shortlets in Lagos", href: "/shortlet?location=lagos" },
         { type: "link" as const, label: "Shortlets in Abuja", href: "/shortlet?location=abuja" },
         { type: "divider" as const },
