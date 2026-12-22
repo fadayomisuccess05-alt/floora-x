@@ -19,9 +19,9 @@ export function LocationSelector({
   initialNeighbourhood?: string;
   namePrefix?: string;
 }) {
-  const [states, setStates] = useState<string[]>([]);
-  const [lgas, setLgas] = useState<string[]>([]);
-  const [cities, setCities] = useState<string[]>([]);
+  const [states, setStates] = useState<readonly string[]>([]);
+  const [lgas, setLgas] = useState<readonly string[]>([]);
+  const [cities, setCities] = useState<readonly string[]>([]);
 
   const [selectedState, setSelectedState] = useState(initialState || "");
   const [selectedLga, setSelectedLga] = useState(initialLga || "");

@@ -176,7 +176,7 @@ export async function adminGetUploadUrls(
   const admin = await requireUser(["ADMIN"]);
 
   const p = await db.property.findUnique({
-    where: { id: propertyId, listedById: admin.id },
+    where: { id: propertyId, postedById: admin.id },
   });
   if (!p) return fail("Property not found.");
 
@@ -205,9 +205,3 @@ export async function adminGetUploadUrls(
 
   return { ok: true, bucket: PROPERTY_BUCKET, items };
 }
-
-const adminCompressImage = async (file: File): Promise<File> => {
-  const response = await fetch(file);
-  const blob = await response.blob();
-  return new File([blob], file.name, { type: file.type });
-};

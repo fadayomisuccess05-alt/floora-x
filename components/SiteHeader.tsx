@@ -32,6 +32,24 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
 
+  // Automatically close mobile menu when switching to desktop screen
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 768) {
+        setMobileOpen(false);
+      }
+    };
+
+    window.addEventListener("resize", handleResize);
+
+    // Check screen size immediately
+    handleResize();
+
+    return () => {
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
   // Determine navigation items based on auth state and role
   const navItems = user ? getRoleNavItems(role!) : publicNavItems;
   const dashboardHref = user && role ? dashboardRoutes[role] : "/dashboard";
@@ -132,7 +150,7 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:px-6">
         {/* Floora-X Logo - left side, vertically centered - complete original logo with mark AND wordmark */}
         <Link href="/" aria-label="Floora-X home" className="flex-shrink-0">
-          <Logo className="h-10 w-10" />
+          <Logo className="h-10 w-auto" />
         </Link>
 
         {/* Desktop navigation - hidden on mobile (md:hidden) */}
@@ -240,7 +258,9 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
       {mobileOpen && (
         <div
           ref={mobileMenuRef}
-          className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(85%_max)] rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in"
+          // className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(85%_max)] rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in"
+          // className="fixed top-16 right-4 z-50 max-w-[85%] max-w-sm rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in"
+          className="fixed top-16 right-4 z-50 max-w-[85%] max-w-sm rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in md:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"
