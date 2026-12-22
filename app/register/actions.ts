@@ -102,13 +102,26 @@ export async function register(_prev: FormState, formData: FormData) {
         // Don't fail registration if referral processing fails
       }
     }
+  } catch (error: any) {
+    // Handle Prisma unique constraint errors (duplicate email/phone)
+    if (error.code === "P2002") {
+      const targets = (error.meta?.target as string[]) || [];
+      if (targets.includes("email")) {
+        return { error: "An account with this email already exists.", fieldErrors: { email: ["Email already in use"] } };
+      }
+      if (targets.includes("phone")) {
+        return { error: "An account with this phone number already exists.", fieldErrors: { phone: ["Phone number already in use"] } };
+      }
+      return { error: "An account with this email or phone already exists." };
+    }
 
-    redirect("/register/check-email");
-  } catch (error) {
     console.error("Registration error:", error);
     return {
       error: "An error occurred during registration. Please try again.",
       fieldErrors: undefined,
     };
   }
+
+  // Redirect must be outside the try block because it works by throwing an error
+  redirect("/register/check-email");
 }
