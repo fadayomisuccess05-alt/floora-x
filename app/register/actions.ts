@@ -47,60 +47,68 @@ export async function register(_prev: FormState, formData: FormData) {
     return { error: "Enter your agency name.", fieldErrors: { agencyName: ["Required"] } };
   }
 
-  const hashedPassword = await bcrypt.hash(password, 10);
+  try {
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-  const user = await db.user.create({
-    data: {
-      id: crypto.randomUUID(),
-      fullName,
-      email,
-      phone,
-      accountType,
-      state,
-      city,
-      emailVerified: true,  // Auto-verify on registration to avoid email rate limits
-      passwordHash: hashedPassword,
-    },
-  });
-
-  // Create related records based on account type
-  if (accountType === "AGENT") {
-    await db.agentProfile.create({ data: { userId: user.id } });
-  }
-  if (accountType === "LANDLORD") {
-    await db.landlordProfile.create({ data: { userId: user.id } });
-  }
-  if (accountType === "AGENCY") {
-    const agency = await db.agency.create({
+    const user = await db.user.create({
       data: {
-        name: agencyName!,
-        companyEmail: email,
-        companyPhone: phone,
+        id: crypto.randomUUID(),
+        fullName,
+        email,
+        phone,
+        accountType,
         state,
         city,
-        ownerUserId: user.id,
+        emailVerified: true,  // Auto-verify on registration to avoid email rate limits
+        passwordHash: hashedPassword,
       },
     });
-    await db.agencyMembership.create({
-      data: {
-        agencyId: agency.id,
-        userId: user.id,
-        role: "OWNER",
-        status: "ACTIVE",
-        joinedAt: new Date(),
-      },
-    });
-  }
 
-  // Process referral if code was provided
-  if (referralCode) {
-    try {
-      await processReferralRegistration(referralCode, user.id, accountType);
-    } catch (refErr) {
-      console.error("Referral processing failed:", refErr);
-      // Don't fail registration if referral processing fails
+    // Create related records based on account type
+    if (accountType === "AGENT") {
+      await db.agentProfile.create({ data: { userId: user.id } });
     }
-  }
+    if (accountType === "LANDLORD") {
+      await db.landlordProfile.create({ data: { userId: user.id } });
+    }
+    if (accountType === "AGENCY") {
+      const agency = await db.agency.create({
+        data: {
+          name: agencyName!,
+          companyEmail: email,
+          companyPhone: phone,
+          state,
+          city,
+          ownerUserId: user.id,
+        },
+      });
+      await db.agencyMembership.create({
+        data: {
+          agencyId: agency.id,
+          userId: user.id,
+          role: "OWNER",
+          status: "ACTIVE",
+          joinedAt: new Date(),
+        },
+      });
+    }
 
-  redirect("/register/check-email");
+    // Process referral if code was provided
+    if (referralCode) {
+      try {
+        await processReferralRegistration(referralCode, user.id, accountType);
+      } catch (refErr) {
+        console.error("Referral processing failed:", refErr);
+        // Don't fail registration if referral processing fails
+      }
+    }
+
+    redirect("/register/check-email");
+  } catch (error) {
+    console.error("Registration error:", error);
+    return {
+      error: "An error occurred during registration. Please try again.",
+      fieldErrors: undefined,
+    };
+  }
 }
