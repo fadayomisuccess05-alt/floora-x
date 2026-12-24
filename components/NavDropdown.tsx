@@ -40,7 +40,7 @@ function NavDropdownDesktop({
   const isOpen = activeKey === dropdownKey;
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isHoveringTrigger, setIsHoveringTrigger] = useState(false);
   const [isHoveringContent, setIsHoveringContent] = useState(false);
 
@@ -96,12 +96,10 @@ function NavDropdownDesktop({
         onClose();
       }
     }
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
   }, [isOpen, onClose]);
@@ -148,12 +146,19 @@ function NavDropdownDesktop({
                 {group.items.map((item, iIdx) => {
                   if (item.type === "divider") {
                     return (
-                      <li key={`${gIdx}-${iIdx}`} className="border-t border-navy/10 my-1.5" role="separator" />
+                      <li
+                        key={`${gIdx}-${iIdx}`}
+                        className="border-t border-navy/10 my-1.5"
+                        role="separator"
+                      />
                     );
                   }
                   if (item.type === "section") {
                     return (
-                      <li key={`${gIdx}-${iIdx}`} className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-navy/45">
+                      <li
+                        key={`${gIdx}-${iIdx}`}
+                        className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-navy/45"
+                      >
                         {item.label}
                       </li>
                     );
@@ -189,24 +194,86 @@ function NavDropdownMobile({
   onClose,
 }: NavDropdownProps) {
   const isOpen = activeKey === dropdownKey;
-  const ref = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
+  // Close dropdown when clicking outside - use mousedown/mouseup to properly handle links
   useEffect(() => {
     if (!isOpen) return;
-    function onDown(e: MouseEvent | TouchEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+
+    let isClickInside = false;
+
+    function onMouseDown(e: MouseEvent) {
+      const target = e.target as Node;
+      // Check if we clicked inside the submenu content
+      if (contentRef.current && contentRef.current.contains(target)) {
+        isClickInside = true;
+        // Don't close now - wait for mouseup to let Link navigation happen
+        return;
+      }
+      // Check if we clicked the trigger
+      if (triggerRef.current && triggerRef.current.contains(target)) {
+        return;
+      }
+      // Click is outside - mark it
+      isClickInside = false;
+    }
+
+    function onMouseUp(e: MouseEvent) {
+      const target = e.target as Node;
+      // Only close if mouseup is outside the content
+      if (contentRef.current && contentRef.current.contains(target)) {
+        isClickInside = false;
+        return;
+      }
+      if (triggerRef.current && triggerRef.current.contains(target)) {
+        return;
+      }
+      // If we didn't start inside AND ended up outside, close
+      if (!isClickInside) {
         onClose();
       }
+      isClickInside = false;
     }
+
+    function onTouchStart(e: TouchEvent) {
+      const target = e.target as Node;
+      if (contentRef.current && contentRef.current.contains(target)) {
+        isClickInside = true;
+      }
+    }
+
+    function onTouchEnd(e: TouchEvent) {
+      const target = e.target as Node;
+      if (contentRef.current && contentRef.current.contains(target)) {
+        isClickInside = false;
+        return;
+      }
+      if (triggerRef.current && triggerRef.current.contains(target)) {
+        return;
+      }
+      if (!isClickInside) {
+        onClose();
+      }
+      isClickInside = false;
+    }
+
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
+
+    // Use capture phase to intercept before bubbling to body
+    document.addEventListener("mousedown", onMouseDown, true);
+    document.addEventListener("mouseup", onMouseUp, true);
+    document.addEventListener("touchstart", onTouchStart);
+    document.addEventListener("touchend", onTouchEnd);
     document.addEventListener("keydown", onKey);
+
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("mousedown", onMouseDown, true);
+      document.removeEventListener("mouseup", onMouseUp, true);
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchend", onTouchEnd);
       document.removeEventListener("keydown", onKey);
     };
   }, [isOpen, onClose]);
@@ -214,40 +281,63 @@ function NavDropdownMobile({
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="true"
+        aria-controls={`mobile-dropdown-${dropdownKey}`}
         className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-150 ${
           isOpen ? "bg-mist text-teal" : "text-navy hover:bg-mist"
         }`}
         onClick={() => (isOpen ? onClose() : onOpen(dropdownKey))}
       >
         {trigger}
+        <svg
+          className={`flex-shrink-0 h-4 w-4 transition-transform duration-150 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
       </button>
 
+      {/* Accordion-style submenu - conditionally rendered when open */}
       {isOpen && (
         <div
-          ref={ref}
-          className="absolute inset-x-0 top-full z-50 max-h-[70vh] overflow-y-auto border-t border-navy/10 bg-white p-3 shadow-xl md:hidden animate-slide-down"
+          ref={contentRef}
+          id={`mobile-dropdown-${dropdownKey}`}
           role="menu"
+          className="border-t border-navy/10 bg-white/50 p-2 animate-slide-down max-h-[70vh] overflow-y-auto"
         >
           {groups.map((group, gIdx) => (
-            <div key={gIdx} className="py-2">
+            <div key={gIdx} className="py-1">
               {group.label && (
-                <p className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-navy/45">
+                <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-navy/45">
                   {group.label}
                 </p>
               )}
-              <ul className="space-y-1" role="menubar">
+              <ul className="space-y-0.5" role="menubar">
                 {group.items.map((item, iIdx) => {
                   if (item.type === "divider") {
                     return (
-                      <li key={`${gIdx}-${iIdx}`} className="border-t border-navy/10 my-2" role="separator" />
+                      <li
+                        key={`${gIdx}-${iIdx}`}
+                        className="border-t border-navy/10 my-1.5"
+                        role="separator"
+                      />
                     );
                   }
                   if (item.type === "section") {
                     return (
-                      <li key={`${gIdx}-${iIdx}`} className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-navy/45">
+                      <li
+                        key={`${gIdx}-${iIdx}`}
+                        className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-navy/45"
+                      >
                         {item.label}
                       </li>
                     );
@@ -257,8 +347,7 @@ function NavDropdownMobile({
                       <Link
                         href={item.href}
                         role="menuitem"
-                        onClick={onClose}
-                        className="block w-full rounded-lg px-3 py-2.5 text-sm font-medium text-navy/80 transition-colors hover:bg-teal/10 hover:text-teal"
+                        className="block w-full rounded-lg px-3 py-2 text-sm font-medium text-navy/80 transition-colors hover:bg-teal/10 hover:text-teal"
                       >
                         {item.label}
                       </Link>
@@ -309,6 +398,10 @@ export function NavDropdown({
   );
 }
 
-export function NavDropdownTrigger({ children }: { children: React.ReactNode }) {
+export function NavDropdownTrigger({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return <span className="flex items-center gap-1">{children}</span>;
 }

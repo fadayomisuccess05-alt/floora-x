@@ -6,6 +6,7 @@ import { Logo } from "./Logo";
 import { useSession } from "next-auth/react";
 import { signOut } from "next-auth/react";
 import { NavDropdown, type NavDropdownGroup } from "./NavDropdown";
+import { usePathname } from "next/navigation";
 import {
   publicNavItems,
   getRoleNavItems,
@@ -31,6 +32,20 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const pathname = usePathname();
+  const prevPathnameRef = useRef(pathname);
+
+  // Close mobile menu on route change (navigation) - only when pathname actually changes
+  useEffect(() => {
+    if (pathname !== prevPathnameRef.current) {
+      prevPathnameRef.current = pathname;
+      if (mobileOpen) {
+        setMobileOpen(false);
+        setActiveDropdown(null);
+      }
+    }
+  }, [pathname, mobileOpen]);
 
   // Automatically close mobile menu when switching to desktop screen
   useEffect(() => {
@@ -95,34 +110,76 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
     };
   }, [mobileOpen]);
 
-  // Close mobile menu when tapping outside it
+  // Close mobile menu when tapping outside it (using mousedown/up for better mobile compatibility)
   useEffect(() => {
     if (!mobileOpen) return;
-    function onDown(e: MouseEvent | TouchEvent) {
-      if (
-        mobileMenuRef.current &&
-        !mobileMenuRef.current.contains(e.target as Node) &&
-        overlayRef.current &&
-        !overlayRef.current.contains(e.target as Node)
-      ) {
-        setMobileOpen(false);
+
+    let isInsideMenu = false;
+
+    function onMouseDown(e: MouseEvent) {
+      if (mobileMenuRef.current && mobileMenuRef.current.contains(e.target as Node)) {
+        isInsideMenu = true;
       }
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMobileOpen(false);
+
+    function onMouseUp(e: MouseEvent) {
+      const target = e.target as Node;
+      const inMenu = mobileMenuRef.current?.contains(target) ?? false;
+      const onHamburger = hamburgerRef.current?.contains(target) ?? false;
+      const onOverlay = overlayRef.current?.contains(target) ?? false;
+
+      // Close only if click ended outside menu, not on hamburger, and not on overlay
+      if (!isInsideMenu && !inMenu && !onHamburger && !onOverlay) {
+        setMobileOpen(false);
+        setActiveDropdown(null);
+      }
+      isInsideMenu = false;
     }
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
+
+    function onTouchStart(e: TouchEvent | Event) {
+      if (mobileMenuRef.current && mobileMenuRef.current.contains(e.target as Node)) {
+        isInsideMenu = true;
+      }
+    }
+
+    function onTouchEnd(e: TouchEvent | Event) {
+      const target = e.target as Node;
+      const inMenu = mobileMenuRef.current?.contains(target) ?? false;
+      const onHamburger = hamburgerRef.current?.contains(target) ?? false;
+      const onOverlay = overlayRef.current?.contains(target) ?? false;
+
+      if (!isInsideMenu && !inMenu && !onHamburger && !onOverlay) {
+        setMobileOpen(false);
+        setActiveDropdown(null);
+      }
+      isInsideMenu = false;
+    }
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setActiveDropdown(null);
+      }
+    }
+
+    document.addEventListener("mousedown", onMouseDown, true);
+    document.addEventListener("mouseup", onMouseUp, true);
+    document.addEventListener("touchstart", onTouchStart, {});
+    document.addEventListener("touchend", onTouchEnd, true);
     document.addEventListener("keydown", onKey);
+
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("mousedown", onMouseDown, true);
+      document.removeEventListener("mouseup", onMouseUp, true);
+      document.removeEventListener("touchstart", onTouchStart, {});
+      document.removeEventListener("touchend", onTouchEnd, true);
       document.removeEventListener("keydown", onKey);
     };
   }, [mobileOpen]);
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
+    setActiveDropdown(null);
   };
 
   const toggleMobileMenu = () => {
@@ -230,27 +287,47 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
 
         {/* Mobile hamburger button - hidden on desktop (md:hidden) */}
         <button
+          ref={hamburgerRef}
           type="button"
           className="flex h-10 w-10 items-center justify-center rounded-lg border border-navy/15 text-navy transition-colors hover:bg-mist md:hidden"
           onClick={toggleMobileMenu}
           aria-expanded={mobileOpen}
           aria-haspopup="true"
-          aria-label="Menu"
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
         >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 6h14M3 10h14M3 14h14"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          {mobileOpen ? (
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="transition-transform duration-200 rotate-90"
+            >
+              <path
+                d="M18 6L6 18M6 6l12 12"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="transition-transform duration-200"
+            >
+              <path
+                d="M3 6h14M3 10h14M3 14h14"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          )}
         </button>
       </div>
 
@@ -258,15 +335,13 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
       {mobileOpen && (
         <div
           ref={mobileMenuRef}
-          // className="fixed top-16 left-1/2 -translate-x-1/2 z-50 max-w-[calc(85%_max)] rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in"
-          // className="fixed top-16 right-4 z-50 max-w-[85%] max-w-sm rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in"
-          className="fixed top-16 right-4 z-50 max-w-[85%] max-w-sm rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in md:hidden"
+          className="fixed top-16 right-4 z-50 w-[85%] max-w-sm rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in md:hidden max-h-[calc(100vh-4rem)] overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"
         >
           {/* Navigation links in approved order: Buy, Rent, Shortlet, Agent, Blog */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             {navItems.map((item) => {
               const groups = liveNavGroups[item.key as keyof typeof navGroups];
               if (item.hasDropdown && groups) {
@@ -289,6 +364,7 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
                   href={item.href}
                   className="block rounded-lg px-4 py-2.5 text-sm font-medium text-navy/80 hover:bg-teal/10 hover:text-teal transition-colors"
                   role="menuitem"
+                  prefetch={false}
                 >
                   {item.label}
                 </Link>
@@ -306,6 +382,7 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
                 href="/login"
                 className="block rounded-lg border border-navy/15 px-4 py-2.5 text-sm font-semibold text-navy/70 hover:bg-mist transition-colors"
                 role="menuitem"
+                prefetch={false}
               >
                 Log in
               </Link>
@@ -315,6 +392,7 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
                 href="/register"
                 className="block rounded-full bg-amber px-4 py-2.5 text-sm font-bold text-navy transition-colors hover:bg-amber/90"
                 role="menuitem"
+                prefetch={false}
               >
                 Register
               </Link>
@@ -357,7 +435,7 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
         @keyframes slideIn {
           from {
             opacity: 0;
-            transform: translateX(-100%);
+            transform: translateX(100%);
           }
           to {
             opacity: 1;
@@ -371,7 +449,17 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
           }
           to {
             opacity: 0;
-            transform: translateX(-100%);
+            transform: translateX(100%);
+          }
+        }
+        @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateY(-8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
           }
         }
         .animate-fade-in {
@@ -382,6 +470,9 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
         }
         .animate-slide-out {
           animation: slideOut 300ms ease-out;
+        }
+        .animate-slide-down {
+          animation: slideDown 200ms ease-out;
         }
         .scrollbar-thin {
           scrollbar-width: thin;
