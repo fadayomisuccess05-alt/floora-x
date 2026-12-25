@@ -136,13 +136,13 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
       isInsideMenu = false;
     }
 
-    function onTouchStart(e: TouchEvent | Event) {
+    function onTouchStart(e: TouchEvent) {
       if (mobileMenuRef.current && mobileMenuRef.current.contains(e.target as Node)) {
         isInsideMenu = true;
       }
     }
 
-    function onTouchEnd(e: TouchEvent | Event) {
+    function onTouchEnd(e: TouchEvent) {
       const target = e.target as Node;
       const inMenu = mobileMenuRef.current?.contains(target) ?? false;
       const onHamburger = hamburgerRef.current?.contains(target) ?? false;
@@ -164,15 +164,15 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
 
     document.addEventListener("mousedown", onMouseDown, true);
     document.addEventListener("mouseup", onMouseUp, true);
-    document.addEventListener("touchstart", onTouchStart, {});
-    document.addEventListener("touchend", onTouchEnd, true);
+    document.addEventListener("touchstart", onTouchStart);
+    document.addEventListener("touchend", onTouchEnd);
     document.addEventListener("keydown", onKey);
 
     return () => {
       document.removeEventListener("mousedown", onMouseDown, true);
       document.removeEventListener("mouseup", onMouseUp, true);
-      document.removeEventListener("touchstart", onTouchStart, {});
-      document.removeEventListener("touchend", onTouchEnd, true);
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchend", onTouchEnd);
       document.removeEventListener("keydown", onKey);
     };
   }, [mobileOpen]);
@@ -285,124 +285,44 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
           )}
         </div>
 
-        {/* Mobile hamburger button - hidden on desktop (md:hidden) */}
-        <button
-          ref={hamburgerRef}
-          type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-navy/15 text-navy transition-colors hover:bg-mist md:hidden"
-          onClick={toggleMobileMenu}
-          aria-expanded={mobileOpen}
-          aria-haspopup="true"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-        >
-          {mobileOpen ? (
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="transition-transform duration-200 rotate-90"
+        {/* Mobile right-side controls: Dashboard + Hamburger */}
+        <div className="ml-auto flex items-center gap-2 md:hidden">
+          {user && (
+            <Link
+              href={dashboardHref}
+              className="flex items-center gap-2 rounded-full border border-navy/15 px-2 py-1.5 text-sm font-semibold text-navy transition-colors hover:border-teal hover:bg-mist"
+              aria-label="Go to dashboard"
             >
-              <path
-                d="M18 6L6 18M6 6l12 12"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-          ) : (
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="transition-transform duration-200"
-            >
-              <path
-                d="M3 6h14M3 10h14M3 14h14"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">
+                {initial}
+              </span>
+              <span>Dashboard</span>
+            </Link>
           )}
-        </button>
+
+          <button
+            ref={hamburgerRef}
+            type="button"
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-navy/15 text-navy transition-colors hover:bg-mist"
+            onClick={toggleMobileMenu}
+            aria-expanded={mobileOpen}
+            aria-haspopup="true"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          >
+            {mobileOpen ? (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile dropdown panel - positioned beneath the header */}
-      {mobileOpen && (
-        <div
-          ref={mobileMenuRef}
-          className="fixed top-16 right-4 z-50 w-[85%] max-w-sm rounded-2xl bg-white border border-navy/10 shadow-lg p-6 animate-slide-in md:hidden max-h-[calc(100vh-4rem)] overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile navigation menu"
-        >
-          {/* Navigation links in approved order: Buy, Rent, Shortlet, Agent, Blog */}
-          <div className="space-y-2">
-            {navItems.map((item) => {
-              const groups = liveNavGroups[item.key as keyof typeof navGroups];
-              if (item.hasDropdown && groups) {
-                return (
-                  <NavDropdown
-                    key={item.key}
-                    trigger={item.label}
-                    groups={groups}
-                    mobile={true}
-                    dropdownKey={item.key}
-                    activeKey={activeDropdown}
-                    onOpen={handleOpenDropdown}
-                    onClose={handleCloseDropdown}
-                  />
-                );
-              }
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  className="block rounded-lg px-4 py-2.5 text-sm font-medium text-navy/80 hover:bg-teal/10 hover:text-teal transition-colors"
-                  role="menuitem"
-                  prefetch={false}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* Divider before account actions */}
-          <div className="border-t border-navy/10 my-3" />
-
-          {/* Account actions - completely inside the dropdown container */}
-          <div className="space-y-1.5">
-            {showLogin && (
-              <Link
-                href="/login"
-                className="block rounded-lg border border-navy/15 px-4 py-2.5 text-sm font-semibold text-navy/70 hover:bg-mist transition-colors"
-                role="menuitem"
-                prefetch={false}
-              >
-                Log in
-              </Link>
-            )}
-            {showRegister && (
-              <Link
-                href="/register"
-                className="block rounded-full bg-amber px-4 py-2.5 text-sm font-bold text-navy transition-colors hover:bg-amber/90"
-                role="menuitem"
-                prefetch={false}
-              >
-                Register
-              </Link>
-            )}
-            {showLogout}
-          </div>
-        </div>
-      )}
-
-      {/* Mobile overlay - semi-transparent background */}
+      {/* Mobile menu overlay: sits behind the navigation panel */}
       {mobileOpen && (
         <div
           ref={overlayRef}
@@ -412,86 +332,84 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
         />
       )}
 
-      {/* Keyframe animations */}
-      <style jsx>{`
-        @keyframes dropdownSlide {
-          from {
-            opacity: 0;
-            transform: translateY(-8px) translateX(-50%);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) translateX(-50%);
-          }
-        }
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateX(100%);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-        @keyframes slideOut {
-          from {
-            opacity: 1;
-            transform: translateX(0);
-          }
-          to {
-            opacity: 0;
-            transform: translateX(100%);
-          }
-        }
-        @keyframes slideDown {
-          from {
-            opacity: 0;
-            transform: translateY(-8px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-fade-in {
-          animation: fadeIn 200ms ease-out;
-        }
-        .animate-slide-in {
-          animation: slideIn 300ms ease-out;
-        }
-        .animate-slide-out {
-          animation: slideOut 300ms ease-out;
-        }
-        .animate-slide-down {
-          animation: slideDown 200ms ease-out;
-        }
-        .scrollbar-thin {
-          scrollbar-width: thin;
-        }
-        .scrollbar-thin::-webkit-scrollbar {
-          width: 6px;
-          height: 6px;
-        }
-        .scrollbar-thin::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .scrollbar-thin::-webkit-scrollbar-thumb {
-          background-color: rgba(11, 37, 69, 0.2);
-          border-radius: 3px;
-        }
-        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-          background-color: rgba(11, 37, 69, 0.35);
-        }
-      `}</style>
+      {/* Mobile navigation panel */}
+      {mobileOpen && (
+        <div
+          ref={mobileMenuRef}
+          className="fixed right-4 top-16 z-50 max-h-[calc(100dvh-5rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-navy/10 bg-white p-5 shadow-xl md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+        >
+          <nav aria-label="Mobile navigation">
+            <div className="space-y-2">
+              {navItems.map((item) => {
+                const groups = liveNavGroups[item.key as keyof typeof navGroups];
+
+                if (item.hasDropdown && groups) {
+                  return (
+                    <NavDropdown
+                      key={item.key}
+                      trigger={item.label}
+                      groups={groups}
+                      mobile={true}
+                      dropdownKey={item.key}
+                      activeKey={activeDropdown}
+                      onOpen={handleOpenDropdown}
+                      onClose={handleCloseDropdown}
+                    />
+                  );
+                }
+
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    onClick={closeMobileMenu}
+                    className="block rounded-lg px-4 py-3 text-sm font-medium text-navy/80 transition-colors hover:bg-teal/10 hover:text-teal"
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
+
+          <div className="mt-4 space-y-2 border-t border-navy/10 pt-4">
+            {!user && (
+              <>
+                <Link
+                  href="/login"
+                  onClick={closeMobileMenu}
+                  className="block rounded-lg border border-navy/15 px-4 py-3 text-center text-sm font-semibold text-navy/80 hover:bg-mist"
+                >
+                  Log in
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={closeMobileMenu}
+                  className="block rounded-full bg-amber px-4 py-3 text-center text-sm font-bold text-navy hover:bg-amber/90"
+                >
+                  Register
+                </Link>
+              </>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileMenu();
+                  signOut({ callbackUrl: "/" });
+                }}
+                className="block w-full rounded-lg border border-navy/15 px-4 py-3 text-center text-sm font-semibold text-navy/80 hover:bg-mist"
+              >
+                Log out
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }
+
