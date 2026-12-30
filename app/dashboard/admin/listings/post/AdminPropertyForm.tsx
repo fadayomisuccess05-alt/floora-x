@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { adminCreateProperty } from "../admin-actions";
-import { adminSaveListing } from "../admin-edit-actions";
+import { adminCreateProperty, adminGetUploadUrls, adminFinalizeListing } from "../admin-actions";
+import { adminSaveListing, adminGetEditUploadUrls } from "../admin-edit-actions";
 import { propertySchema, TRANSACTION_OPTIONS } from "@/lib/properties/schema";
 import { NIGERIAN_STATES } from "@/lib/nigeria";
 import { getLGAs, getCities } from "@/lib/nigeria-api";
 import { compressImage } from "@/lib/verification/image";
+import { createClient } from "@/lib/supabase/client";
 
 type Category = { id: string; name: string; group: string; hasRooms: boolean };
 type Amenity = { id: string; name: string };
@@ -22,6 +23,8 @@ const FURNISHING = [
   { value: "SEMI_FURNISHED", label: "Semi-furnished" },
   { value: "FURNISHED", label: "Furnished" },
 ];
+
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 
 const int = (s: string) => {
   const t = s.replace(/[^\d]/g, "");
@@ -255,12 +258,53 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
 
       let result;
       if (mode === "create") {
-        result = await adminCreateProperty(parsed.data, mediaItems);
+        // Create property draft
+        const created = await adminCreateProperty(parsed.data);
+        if (!created.ok) throw new Error(created.error);
+
+        setProgress("Preparing upload...");
+
+        // Get signed upload URLs for new files
+        const newFiles = mediaItems.filter(m => m.file);
+        if (newFiles.length > 0) {
+          const urls = await adminGetUploadUrls(created.propertyId, newFiles.map(x => ({ mime: x.file.type, size: x.file.size })));
+          if (!urls.ok) throw new Error(urls.error);
+
+          setProgress(`Uploading ${newFiles.length} file(s)...`);
+          const supabase = createClient();
+          for (let i = 0; i < newFiles.length; i++) {
+            setProgress(`Uploading file ${i + 1} of ${newFiles.length}...`);
+            const { error: upErr } = await supabase.storage
+              .from(urls.bucket)
+              .uploadToSignedUrl(urls.items[i].path, urls.items[i].token, newFiles[i].file, {
+                contentType: newFiles[i].file.type,
+              });
+            if (upErr) throw new Error("A file failed to upload. Check your connection and try again.");
+          }
+        }
+
+        setProgress("Finalizing listing...");
+
+        // Build media items for finalize
+        const mediaItemsForFinalize = media.map((m, i) => {
+          if (m.file) {
+            const ext = EXT[m.file.type] || m.file.type.split('/')[1] || "bin";
+            return { path: `${created.propertyId}/${m.key}.${ext}`, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
+          } else {
+            return { path: m.key, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
+          }
+        });
+
+        const done = await adminFinalizeListing(created.propertyId, mediaItemsForFinalize);
+        if (!done.ok) throw new Error(done.error);
+
+        result = done;
       } else if (propertyId) {
         // Build order array for edit
         const order: ({ existingId: string } | { path: string; kind?: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string })[] = media.map((m, i) => {
           if (m.file) {
-            return { path: m.key, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
+            const ext = EXT[m.file.type] || m.file.type.split('/')[1] || "bin";
+            return { path: `${propertyId}/${m.key}.${ext}`, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
           } else {
             return { existingId: m.key };
           }

@@ -23,8 +23,7 @@ const MIN_VIDEO_DURATION = 90; // 1 minute 30 seconds in seconds
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 
 export async function adminCreateProperty(
-  input: unknown,
-  media: { file: File; existingId?: string; kind?: "IMAGE" | "VIDEO" }[]
+  input: unknown
 ): Promise<{ ok: true; propertyId: string } | Fail> {
   const admin = await requireUser(["ADMIN"]);
 
@@ -42,8 +41,6 @@ export async function adminCreateProperty(
     where: { id: { in: d.amenityIds }, active: true },
     select: { id: true },
   });
-
-  const now = new Date();
 
   const created = await db.property.create({
     data: {
@@ -69,13 +66,34 @@ export async function adminCreateProperty(
       negotiable: d.negotiable,
       additionalCharges: d.additionalCharges,
       postedById: admin.id,
+      listingStatus: "DRAFT",
       amenities: { connect: amenities.map((a) => ({ id: a.id })) },
     },
   });
 
-  // Upload media (images and videos)
-  const supabase = createAdminClient();
-  const storageKeys: string[] = [];
+  return { ok: true, propertyId: created.id };
+}
+
+export async function adminFinalizeListing(
+  propertyId: string,
+  mediaItems: { path: string; kind?: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string }[]
+): Promise<{ ok: true; propertyId: string } | Fail> {
+  const admin = await requireUser(["ADMIN"]);
+
+  const p = await db.property.findFirst({
+    where: { id: propertyId, postedById: admin.id, listingStatus: "DRAFT" },
+  });
+  if (!p) return fail("Listing not found or already finalized.");
+
+  const cap = uploadCap(20);
+  if (mediaItems.length < 1 || mediaItems.length > cap) return fail(`Add between 1 and ${cap} media items.`);
+
+  // Check what really exists in storage. We don't trust the browser's word.
+  const adminClient = createAdminClient();
+  const { data: objects, error } = await adminClient.storage.from(PROPERTY_BUCKET).list(p.id, { limit: 100 });
+  if (error || !objects) return fail("Could not check your media. Please try again.");
+  const byName = new Map(objects.map((o) => [o.name, o]));
+
   const rows: {
     propertyId: string;
     kind: "IMAGE" | "VIDEO";
@@ -87,73 +105,125 @@ export async function adminCreateProperty(
     duration?: number;
     thumbnail?: string;
   }[] = [];
+  const imageStorageKeys: string[] = [];
 
   let videoCount = 0;
 
-  for (let i = 0; i < media.length; i++) {
-    const item = media[i];
-    const file = item.file;
-    const kind = item.kind ?? (VIDEO_TYPES.includes(file.type) ? "VIDEO" : "IMAGE");
+  for (const [i, item] of mediaItems.entries()) {
+    const path = item.path;
+    if (!path.startsWith(`${p.id}/`)) return fail("Invalid media item.");
+    const name = path.slice(p.id.length + 1);
+    const obj = name.includes("/") ? undefined : byName.get(name);
+    if (!obj) return fail("A media item did not upload. Please try again.");
+    const mime = String(obj.metadata?.mimetype ?? "");
+    const size = Number(obj.metadata?.size ?? 0);
 
-    // Validate file type
-    if (kind === "IMAGE" && !IMAGE_TYPES.includes(file.type)) {
-      return fail("Images must be JPG, PNG or WebP.");
-    }
-    if (kind === "VIDEO" && !VIDEO_TYPES.includes(file.type)) {
-      return fail("Videos must be MP4, WebM or MOV format.");
-    }
+    const isVideo = VIDEO_TYPES.includes(mime);
+    const isImage = IMAGE_TYPES.includes(mime);
 
-    // Validate file size
-    const maxBytes = kind === "IMAGE" ? MAX_IMAGE_BYTES : MAX_VIDEO_BYTES;
-    if (file.size <= 0 || file.size > maxBytes) {
-      return fail(`Each ${kind.toLowerCase()} must be under ${kind === "IMAGE" ? "10 MB" : "100 MB"}.`);
+    if (!isVideo && !isImage) {
+      return fail("Media items must be JPG, PNG, WebP images or MP4, WebM, MOV videos.");
     }
 
-    // For videos, we can't easily check duration server-side without downloading
-    // We'll rely on client-side validation and trust but verify later if needed
-
-    const path = `${created.id}/${randomUUID()}.${EXT[file.type]}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from(PROPERTY_BUCKET)
-      .upload(path, file, {
-        contentType: file.type,
-      });
-
-    if (uploadError) {
-      console.error(`Failed to upload ${kind.toLowerCase()} ${i}:`, uploadError.message);
-      continue;
-    }
-
-    storageKeys.push(path);
-
-    const row: typeof rows[0] = {
-      propertyId: created.id,
-      kind,
-      storageKey: path,
-      sortOrder: i,
-      isCover: i === 0 && videoCount === 0, // First image is cover, or first video if no images
-      mimeType: file.type,
-      sizeBytes: file.size,
-    };
-
-    if (kind === "VIDEO") {
+    if (isVideo) {
       videoCount++;
-      // Note: Duration and thumbnail will be populated client-side or via a separate processing step
+      if (videoCount > 3) {
+        return fail("Maximum 3 videos allowed per listing.");
+      }
+      if (size <= 0 || size > MAX_VIDEO_BYTES) {
+        return fail("Each video must be under 100 MB.");
+      }
+    } else {
+      if (size <= 0 || size > MAX_IMAGE_BYTES) {
+        return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+      }
     }
 
-    rows.push(row);
+    if (isImage) {
+      // Download, add watermark, re-upload for images
+      const { data: fileData, error: downloadError } = await adminClient.storage.from(PROPERTY_BUCKET).download(path);
+      if (downloadError || !fileData) {
+        console.error(`Failed to download ${path} for watermarking:`, downloadError?.message);
+        rows.push({
+          propertyId: p.id,
+          kind: "IMAGE" as const,
+          storageKey: path,
+          sortOrder: i,
+          isCover: i === 0 && videoCount === 0,
+          mimeType: mime,
+          sizeBytes: size,
+        });
+        imageStorageKeys.push(path);
+        continue;
+      }
+
+      const originalBuffer = Buffer.from(await fileData.arrayBuffer());
+
+      // Add watermark
+      let finalBuffer: Buffer;
+      try {
+        finalBuffer = await addWatermark(originalBuffer, {
+          text: "Floora-X",
+          opacity: 0.25,
+          position: "bottom-right",
+          fontSize: Math.max(18, Math.floor(Math.min(originalBuffer.length, 1000000) / 20000)),
+        });
+      } catch (wmError) {
+        console.error(`Watermark failed for ${path}:`, wmError);
+        finalBuffer = originalBuffer;
+      }
+
+      // Re-upload watermarked version
+      const { error: uploadError } = await adminClient.storage.from(PROPERTY_BUCKET).upload(path, finalBuffer, {
+        contentType: mime,
+        upsert: true,
+      });
+      if (uploadError) {
+        console.error(`Failed to re-upload watermarked ${path}:`, uploadError.message);
+        rows.push({
+          propertyId: p.id,
+          kind: "IMAGE" as const,
+          storageKey: path,
+          sortOrder: i,
+          isCover: i === 0 && videoCount === 0,
+          mimeType: mime,
+          sizeBytes: size,
+        });
+        imageStorageKeys.push(path);
+        continue;
+      }
+
+      rows.push({
+        propertyId: p.id,
+        kind: "IMAGE" as const,
+        storageKey: path,
+        sortOrder: i,
+        isCover: i === 0 && videoCount === 0,
+        mimeType: mime,
+        sizeBytes: finalBuffer.length,
+      });
+      imageStorageKeys.push(path);
+    } else {
+      // Video - just add to rows
+      rows.push({
+        propertyId: p.id,
+        kind: "VIDEO" as const,
+        storageKey: path,
+        sortOrder: i,
+        isCover: i === 0 && videoCount === 1 && imageStorageKeys.length === 0,
+        mimeType: mime,
+        sizeBytes: size,
+        duration: item.duration,
+        thumbnail: item.thumbnail,
+      });
+    }
   }
 
   // Process photo fingerprints for duplicate detection (images only)
   let duplicates = 0;
-  const imageStorageKeys = storageKeys.filter((_, i) => {
-    const item = media[i];
-    return item.kind ?? (VIDEO_TYPES.includes(item.file.type) ? "VIDEO" : "IMAGE") === "IMAGE";
-  });
   if (imageStorageKeys.length > 0) {
     try {
-      const result = await processPhotoFingerprints(created.id, admin.id, imageStorageKeys);
+      const result = await processPhotoFingerprints(p.id, admin.id, imageStorageKeys);
       duplicates = result.duplicates.length;
     } catch (fpError) {
       console.error("Photo fingerprint processing failed:", fpError);
@@ -162,12 +232,13 @@ export async function adminCreateProperty(
 
   // Admin-created properties are ALWAYS PUBLISHED immediately, regardless of feature flag
   const status = "PUBLISHED" as const;
+  const now = new Date();
 
   await db.$transaction([
-    db.propertyMedia.deleteMany({ where: { propertyId: created.id } }),
+    db.propertyMedia.deleteMany({ where: { propertyId: p.id } }),
     db.propertyMedia.createMany({ data: rows }),
     db.property.update({
-      where: { id: created.id },
+      where: { id: p.id },
       data: {
         listingStatus: status,
         publishedAt: now,
@@ -180,27 +251,27 @@ export async function adminCreateProperty(
         actorId: admin.id,
         action: "PROPERTY_CREATED_BY_ADMIN",
         entityType: "Property",
-        entityId: created.id,
+        entityId: p.id,
         newValues: {
           status,
           photos: rows.filter(r => r.kind === "IMAGE").length,
           videos: rows.filter(r => r.kind === "VIDEO").length,
           duplicates,
           postedById: admin.id,
-          title: created.title,
+          title: p.title,
         },
       },
     }),
   ]);
 
   // Notify followers and alerts since it's immediately published
-  await notifyFollowersOfNewListing(created.id);
-  await notifyMatchingAlerts(created.id);
+  await notifyFollowersOfNewListing(p.id);
+  await notifyMatchingAlerts(p.id);
 
   revalidatePath("/dashboard/admin/listings");
   revalidatePath("/");
   revalidatePath("/search");
-  return { ok: true, propertyId: created.id };
+  return { ok: true, propertyId: p.id };
 }
 
 const cap = uploadCap(20); // Admin can upload up to 20 media items (photos + videos)
