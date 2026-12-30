@@ -23,7 +23,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default async function ListingReviewPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser(["ADMIN"]);
+  const admin = await requireUser(["ADMIN"]);
   const { id } = await params;
 
   const p = await db.property.findUnique({
@@ -51,6 +51,7 @@ export default async function ListingReviewPage({ params }: { params: Promise<{ 
   ]);
 
   if (p.listingStatus !== "PENDING_REVIEW") {
+    const isOwner = p.postedById === admin.id;
     return (
       <div className="space-y-4">
         <Link href="/dashboard/admin/listings" className="text-sm font-semibold text-teal">&larr; Back to queue</Link>
@@ -59,6 +60,14 @@ export default async function ListingReviewPage({ params }: { params: Promise<{ 
           Status: <strong>{p.listingStatus}</strong>
           {p.rejectionReason ? ` (${p.rejectionReason})` : ""}
         </p>
+        {isOwner && (
+          <Link
+            href={`/dashboard/admin/listings/${p.id}/edit`}
+            className="mt-4 inline-block rounded-full bg-amber px-6 py-3 font-bold text-navy"
+          >
+            Edit this listing
+          </Link>
+        )}
       </div>
     );
   }

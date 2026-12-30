@@ -312,7 +312,7 @@ function NavDropdownMobile({
           ref={contentRef}
           id={`mobile-dropdown-${dropdownKey}`}
           role="menu"
-          className="border-t border-navy/10 bg-white/50 p-2 animate-slide-down max-h-[70vh] overflow-y-auto"
+          className="border-t border-navy/10 bg-white p-2 animate-slide-down max-h-[70vh] overflow-y-auto"
         >
           {groups.map((group, gIdx) => (
             <div key={gIdx} className="py-1">
@@ -347,6 +347,7 @@ function NavDropdownMobile({
                       <Link
                         href={item.href}
                         role="menuitem"
+                        onClick={onClose}
                         className="block w-full rounded-lg px-3 py-2 text-sm font-medium text-navy/80 transition-colors hover:bg-teal/10 hover:text-teal"
                       >
                         {item.label}

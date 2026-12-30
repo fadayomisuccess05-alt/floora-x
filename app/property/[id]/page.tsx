@@ -79,16 +79,16 @@ export default async function PropertyPage({
     include: {
       category: true,
       amenities: true,
-      media: { where: { kind: "IMAGE" }, orderBy: { sortOrder: "asc" } },
+      media: { orderBy: { sortOrder: "asc" } },
       postedBy: { select: { id: true, fullName: true, accountType: true } },
       agency: { select: { name: true } },
     },
   });
   if (!p || (p.expiresAt && p.expiresAt < new Date())) notFound();
 
-  // The owner's plan decides how many photos the public sees
+  // The owner's plan decides how many photos/videos the public sees
   const limits = await getLimits(p.postedById);
-  const photos = visiblePhotos(p.media, limits.maxPhotosPerListing);
+  const media = visiblePhotos(p.media, limits.maxPhotosPerListing, limits.maxVideosPerListing);
 
   const badges = (await verifiedMap([p.postedById])).get(p.postedById);
 
@@ -231,10 +231,13 @@ export default async function PropertyPage({
       <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
           <Gallery
-            photos={photos.map((m) => ({
-              id: m.id,
-              url: publicMediaUrl(m.storageKey),
-            }))}
+            media={media
+              .filter((m) => m.kind === "IMAGE" || m.kind === "VIDEO")
+              .map((m) => ({
+                id: m.id,
+                url: publicMediaUrl(m.storageKey),
+                kind: m.kind as "IMAGE" | "VIDEO",
+              }))}
             title={p.title}
           />
 

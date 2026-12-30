@@ -22,6 +22,16 @@ export async function getLimits(_userId: string): Promise<Limits> {
 
 
 // Shows only the first N photos when the owner's plan has a photo limit
-export function visiblePhotos<T>(items: T[], limit: number): T[] {
-  return Number.isFinite(limit) ? items.slice(0, limit) : items;
+export function visiblePhotos<T extends { kind?: string }>(items: T[], photoLimit: number, videoLimit: number): T[] {
+  if (!Number.isFinite(photoLimit) && !Number.isFinite(videoLimit)) return items;
+
+  const photos = items.filter(item => item.kind === "IMAGE");
+  const videos = items.filter(item => item.kind === "VIDEO");
+
+  const limitedPhotos = Number.isFinite(photoLimit) ? photos.slice(0, photoLimit) : photos;
+  const limitedVideos = Number.isFinite(videoLimit) ? videos.slice(0, videoLimit) : videos;
+
+  // Maintain original sort order by merging back
+  const limitedSet = new Set([...limitedPhotos, ...limitedVideos].map(item => (item as any).id));
+  return items.filter(item => limitedSet.has((item as any).id));
 }

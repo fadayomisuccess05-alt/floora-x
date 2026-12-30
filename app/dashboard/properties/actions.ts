@@ -14,8 +14,12 @@ type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
+const MIN_VIDEO_DURATION = 90; // 1 minute 30 seconds in seconds
+const MAX_VIDEOS = 3; // Max 3 videos per listing
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 
 async function requirePoster() {
   const user = await requireUser(["LANDLORD", "AGENT", "AGENCY"]);
@@ -130,11 +134,29 @@ export async function getPropertyUploadUrls(
 
   const limits = await getLimits(user.id);
   const cap = uploadCap(limits.maxPhotosPerListing);
-  if (files.length < 1 || files.length > cap) return fail(`Add between 1 and ${cap} photos.`);
+  if (files.length < 1 || files.length > cap) return fail(`Add between 1 and ${cap} media items.`);
 
+  let videoCount = 0;
   for (const f of files) {
-    if (!IMAGE_TYPES.includes(f.mime) || f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
-      return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+    const isVideo = VIDEO_TYPES.includes(f.mime);
+    const isImage = IMAGE_TYPES.includes(f.mime);
+
+    if (!isVideo && !isImage) {
+      return fail("Files must be JPG, PNG, WebP images or MP4, WebM, MOV videos.");
+    }
+
+    if (isVideo) {
+      videoCount++;
+      if (videoCount > MAX_VIDEOS) {
+        return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+      }
+      if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
+        return fail("Each video must be under 100 MB.");
+      }
+    } else {
+      if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
+        return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+      }
     }
   }
 
@@ -145,7 +167,7 @@ export async function getPropertyUploadUrls(
     const { data, error } = await admin.storage.from(PROPERTY_BUCKET).createSignedUploadUrl(path);
     if (error || !data) {
       console.error("createSignedUploadUrl (property) failed:", error?.message);
-      return fail("Could not prepare the photo upload. Please try again.");
+      return fail("Could not prepare the upload. Please try again.");
     }
     items.push({ path, token: data.token });
   }
@@ -154,7 +176,7 @@ export async function getPropertyUploadUrls(
 
 export async function finalizeListing(
   propertyId: string,
-  paths: string[]
+  mediaItems: { path: string; kind?: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string }[]
 ): Promise<{ ok: true; status: "PENDING_REVIEW" | "PUBLISHED"; duplicates?: number } | Fail> {
   const { user, idChecked } = await requirePoster();
   if (!idChecked) return fail("Complete ID verification first.");
@@ -166,100 +188,146 @@ export async function finalizeListing(
 
   const limits = await getLimits(user.id);
   const cap = uploadCap(limits.maxPhotosPerListing);
-  if (paths.length < 1 || paths.length > cap) return fail(`Add between 1 and ${cap} photos.`);
+  if (mediaItems.length < 1 || mediaItems.length > cap) return fail(`Add between 1 and ${cap} media items.`);
 
   // Check what really exists in storage. We don't trust the browser's word.
   const admin = createAdminClient();
   const { data: objects, error } = await admin.storage.from(PROPERTY_BUCKET).list(p.id, { limit: 100 });
-  if (error || !objects) return fail("Could not check your photos. Please try again.");
+  if (error || !objects) return fail("Could not check your media. Please try again.");
   const byName = new Map(objects.map((o) => [o.name, o]));
 
-  const rows = [];
-  const storageKeys: string[] = [];
+  const rows: {
+    propertyId: string;
+    kind: "IMAGE" | "VIDEO";
+    storageKey: string;
+    sortOrder: number;
+    isCover: boolean;
+    mimeType: string;
+    sizeBytes: number;
+    duration?: number;
+    thumbnail?: string;
+  }[] = [];
+  const imageStorageKeys: string[] = [];
 
-  for (const [i, path] of paths.entries()) {
-    if (!path.startsWith(`${p.id}/`)) return fail("Invalid photo.");
+  let videoCount = 0;
+
+  for (const [i, item] of mediaItems.entries()) {
+    const path = item.path;
+    if (!path.startsWith(`${p.id}/`)) return fail("Invalid media item.");
     const name = path.slice(p.id.length + 1);
     const obj = name.includes("/") ? undefined : byName.get(name);
-    if (!obj) return fail("A photo did not upload. Please try again.");
+    if (!obj) return fail("A media item did not upload. Please try again.");
     const mime = String(obj.metadata?.mimetype ?? "");
     const size = Number(obj.metadata?.size ?? 0);
-    if (!IMAGE_TYPES.includes(mime) || size <= 0 || size > MAX_IMAGE_BYTES) {
-      return fail("A photo was rejected (wrong type or too large).");
+
+    const isVideo = VIDEO_TYPES.includes(mime);
+    const isImage = IMAGE_TYPES.includes(mime);
+
+    if (!isVideo && !isImage) {
+      return fail("Media items must be JPG, PNG, WebP images or MP4, WebM, MOV videos.");
     }
 
-    // Download, add watermark, re-upload
-    const { data: fileData, error: downloadError } = await admin.storage.from(PROPERTY_BUCKET).download(path);
-    if (downloadError || !fileData) {
-      console.error(`Failed to download ${path} for watermarking:`, downloadError?.message);
-      // Continue without watermark if download fails
+    if (isVideo) {
+      videoCount++;
+      if (videoCount > MAX_VIDEOS) {
+        return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+      }
+      if (size <= 0 || size > MAX_VIDEO_BYTES) {
+        return fail("Each video must be under 100 MB.");
+      }
+    } else {
+      if (size <= 0 || size > MAX_IMAGE_BYTES) {
+        return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+      }
+    }
+
+    if (isImage) {
+      // Download, add watermark, re-upload for images
+      const { data: fileData, error: downloadError } = await admin.storage.from(PROPERTY_BUCKET).download(path);
+      if (downloadError || !fileData) {
+        console.error(`Failed to download ${path} for watermarking:`, downloadError?.message);
+        // Continue without watermark if download fails
+        rows.push({
+          propertyId: p.id,
+          kind: "IMAGE" as const,
+          storageKey: path,
+          sortOrder: i,
+          isCover: i === 0 && videoCount === 0,
+          mimeType: mime,
+          sizeBytes: size,
+        });
+        imageStorageKeys.push(path);
+        continue;
+      }
+
+      const originalBuffer = Buffer.from(await fileData.arrayBuffer());
+
+      // Add watermark
+      let finalBuffer: Buffer;
+      try {
+        finalBuffer = await addWatermark(originalBuffer, {
+          text: "Floora-X",
+          opacity: 0.25,
+          position: "bottom-right",
+          fontSize: Math.max(18, Math.floor(Math.min(originalBuffer.length, 1000000) / 20000)),
+        });
+      } catch (wmError) {
+        console.error(`Watermark failed for ${path}:`, wmError);
+        finalBuffer = originalBuffer;
+      }
+
+      // Re-upload watermarked version
+      const { error: uploadError } = await admin.storage.from(PROPERTY_BUCKET).upload(path, finalBuffer, {
+        contentType: mime,
+        upsert: true,
+      });
+      if (uploadError) {
+        console.error(`Failed to re-upload watermarked ${path}:`, uploadError.message);
+        // Fall back to original
+        rows.push({
+          propertyId: p.id,
+          kind: "IMAGE" as const,
+          storageKey: path,
+          sortOrder: i,
+          isCover: i === 0 && videoCount === 0,
+          mimeType: mime,
+          sizeBytes: size,
+        });
+        imageStorageKeys.push(path);
+        continue;
+      }
+
       rows.push({
         propertyId: p.id,
         kind: "IMAGE" as const,
         storageKey: path,
         sortOrder: i,
-        isCover: i === 0,
+        isCover: i === 0 && videoCount === 0,
         mimeType: mime,
-        sizeBytes: size,
+        sizeBytes: finalBuffer.length,
       });
-      storageKeys.push(path);
-      continue;
-    }
-
-    const originalBuffer = Buffer.from(await fileData.arrayBuffer());
-
-    // Add watermark
-    let finalBuffer: Buffer;
-    try {
-      finalBuffer = await addWatermark(originalBuffer, {
-        text: "Floora-X",
-        opacity: 0.25,
-        position: "bottom-right",
-        fontSize: Math.max(18, Math.floor(Math.min(originalBuffer.length, 1000000) / 20000)),
-      });
-    } catch (wmError) {
-      console.error(`Watermark failed for ${path}:`, wmError);
-      finalBuffer = originalBuffer;
-    }
-
-    // Re-upload watermarked version
-    const { error: uploadError } = await admin.storage.from(PROPERTY_BUCKET).upload(path, finalBuffer, {
-      contentType: mime,
-      upsert: true,
-    });
-    if (uploadError) {
-      console.error(`Failed to re-upload watermarked ${path}:`, uploadError.message);
-      // Fall back to original
+      imageStorageKeys.push(path);
+    } else {
+      // Video - just add to rows
       rows.push({
         propertyId: p.id,
-        kind: "IMAGE" as const,
+        kind: "VIDEO" as const,
         storageKey: path,
         sortOrder: i,
-        isCover: i === 0,
+        isCover: i === 0 && videoCount === 1 && imageStorageKeys.length === 0, // First video is cover if no images
         mimeType: mime,
         sizeBytes: size,
+        duration: item.duration,
+        thumbnail: item.thumbnail,
       });
-      storageKeys.push(path);
-      continue;
     }
-
-    rows.push({
-      propertyId: p.id,
-      kind: "IMAGE" as const,
-      storageKey: path,
-      sortOrder: i,
-      isCover: i === 0,
-      mimeType: mime,
-      sizeBytes: finalBuffer.length,
-    });
-    storageKeys.push(path);
   }
 
-  // Process photo fingerprints for duplicate detection
+  // Process photo fingerprints for duplicate detection (images only)
   let duplicates = 0;
-  if (storageKeys.length > 0) {
+  if (imageStorageKeys.length > 0) {
     try {
-      const result = await processPhotoFingerprints(p.id, user.id, storageKeys);
+      const result = await processPhotoFingerprints(p.id, user.id, imageStorageKeys);
       duplicates = result.duplicates.length;
 
       // Log duplicates for admin review
@@ -312,7 +380,12 @@ export async function finalizeListing(
         action: "PROPERTY_SUBMITTED",
         entityType: "Property",
         entityId: p.id,
-        newValues: { status, photos: rows.length, duplicates },
+        newValues: {
+          status,
+          photos: rows.filter(r => r.kind === "IMAGE").length,
+          videos: rows.filter(r => r.kind === "VIDEO").length,
+          duplicates
+        },
       },
     }),
   ]);

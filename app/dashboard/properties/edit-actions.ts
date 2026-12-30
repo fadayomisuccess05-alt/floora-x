@@ -13,12 +13,17 @@ type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
+const MAX_VIDEOS = 3; // Max 3 videos per listing
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 const EDITABLE = ["DRAFT", "PENDING_REVIEW", "PUBLISHED", "REJECTED"] as const;
 const DAY = 24 * 60 * 60 * 1000;
 
-type OrderItem = { existingId: string } | { path: string };
+type OrderItem =
+  | { existingId: string }
+  | { path: string; kind?: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string };
 
 async function requirePoster() {
   const user = await requireUser(["LANDLORD", "AGENT", "AGENCY"]);
@@ -42,10 +47,29 @@ export async function getEditUploadUrls(
   if (!p) return fail("This listing can't be edited right now.");
 
   const cap = uploadCap((await getLimits(user.id)).maxPhotosPerListing);
-  if (files.length < 1 || files.length > cap) return fail(`You can have up to ${cap} photos.`);
+  if (files.length < 1 || files.length > cap) return fail(`You can have up to ${cap} media items.`);
+
+  let videoCount = 0;
   for (const f of files) {
-    if (!IMAGE_TYPES.includes(f.mime) || f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
-      return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+    const isVideo = VIDEO_TYPES.includes(f.mime);
+    const isImage = IMAGE_TYPES.includes(f.mime);
+
+    if (!isVideo && !isImage) {
+      return fail("Files must be JPG, PNG, WebP images or MP4, WebM, MOV videos.");
+    }
+
+    if (isVideo) {
+      videoCount++;
+      if (videoCount > MAX_VIDEOS) {
+        return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+      }
+      if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
+        return fail("Each video must be under 100 MB.");
+      }
+    } else {
+      if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
+        return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+      }
     }
   }
 
@@ -56,7 +80,7 @@ export async function getEditUploadUrls(
     const { data, error } = await admin.storage.from(PROPERTY_BUCKET).createSignedUploadUrl(path);
     if (error || !data) {
       console.error("createSignedUploadUrl (edit) failed:", error?.message);
-      return fail("Could not prepare the photo upload. Please try again.");
+      return fail("Could not prepare the upload. Please try again.");
     }
     items.push({ path, token: data.token });
   }
@@ -227,6 +251,62 @@ export async function saveListing(
     }
   }
 
+  // Check the new media items really are in storage. We don't trust the browser's word.
+  const adminClient = createAdminClient();
+  const newMetaMap = new Map<string, { mime: string; size: number; kind?: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string }>();
+  let newVideoCount = 0;
+
+  if (newPaths.length > 0) {
+    const { data: objects, error } = await adminClient.storage.from(PROPERTY_BUCKET).list(old.id, { limit: 100 });
+    if (error || !objects) return fail("Could not check your media. Please try again.");
+    const byName = new Map(objects.map((o) => [o.name, o]));
+
+    for (const item of order) {
+      if ("path" in item) {
+        const path = item.path;
+        const obj = byName.get(path.slice(old.id.length + 1));
+        if (!obj) return fail("A media item did not upload. Please try again.");
+        const mime = String(obj.metadata?.mimetype ?? "");
+        const size = Number(obj.metadata?.size ?? 0);
+
+        const isVideo = VIDEO_TYPES.includes(mime);
+        const isImage = IMAGE_TYPES.includes(mime);
+
+        if (!isVideo && !isImage) {
+          return fail("Media items must be JPG, PNG, WebP images or MP4, WebM, MOV videos.");
+        }
+
+        if (isVideo) {
+          newVideoCount++;
+          if (newVideoCount > MAX_VIDEOS) {
+            return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+          }
+          if (size <= 0 || size > MAX_VIDEO_BYTES) {
+            return fail("Each video must be under 100 MB.");
+          }
+        } else {
+          if (size <= 0 || size > MAX_IMAGE_BYTES) {
+            return fail("Each photo must be a JPG, PNG or WebP image under 10 MB.");
+          }
+        }
+
+        newMetaMap.set(path, {
+          mime,
+          size,
+          kind: isVideo ? "VIDEO" : "IMAGE",
+          duration: item.duration,
+          thumbnail: item.thumbnail,
+        });
+      }
+    }
+  }
+
+  // Also count existing videos
+  const existingVideoCount = old.media.filter(m => m.kind === "VIDEO" && keptIds.has(m.id)).length;
+  if (existingVideoCount + newVideoCount > MAX_VIDEOS) {
+    return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+  }
+
   await db.$transaction(async (tx) => {
     await tx.property.update({
       where: { id: old.id },
@@ -247,17 +327,21 @@ export async function saveListing(
           data: { sortOrder: i, isCover: i === 0 },
         });
       } else {
-        const meta = newMeta.get(item.path)!;
+        const meta = newMetaMap.get(item.path)!;
+        const mediaData: any = {
+          propertyId: old.id,
+          kind: meta.kind ?? "IMAGE",
+          storageKey: item.path,
+          sortOrder: i,
+          isCover: i === 0,
+          mimeType: meta.mime,
+          sizeBytes: meta.size,
+        };
+        if (meta.duration !== undefined) mediaData.duration = meta.duration;
+        if (meta.thumbnail !== undefined) mediaData.thumbnail = meta.thumbnail;
+
         await tx.propertyMedia.create({
-          data: {
-            propertyId: old.id,
-            kind: "IMAGE",
-            storageKey: item.path,
-            sortOrder: i,
-            isCover: i === 0,
-            mimeType: meta.mime,
-            sizeBytes: meta.size,
-          },
+          data: mediaData,
         });
       }
     }
@@ -275,7 +359,7 @@ export async function saveListing(
 
   // Tidy up the photo files that were removed
   if (removed.length > 0) {
-    await admin.storage.from(PROPERTY_BUCKET).remove(removed.map((r) => r.storageKey));
+    await adminClient.storage.from(PROPERTY_BUCKET).remove(removed.map((r) => r.storageKey));
   }
 
   revalidatePath("/dashboard/properties");

@@ -332,11 +332,11 @@ export default function SiteHeader({ blogCategories = [] }: SiteHeaderProps) {
         />
       )}
 
-      {/* Mobile navigation panel */}
+      {/* Mobile navigation panel - positioned below hamburger, right-aligned */}
       {mobileOpen && (
         <div
           ref={mobileMenuRef}
-          className="fixed right-4 top-16 z-50 max-h-[calc(100dvh-5rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-navy/10 bg-white p-5 shadow-xl md:hidden"
+          className="fixed right-4 top-[3.75rem] z-50 max-h-[calc(100dvh-5rem)] w-[calc(100%-2rem)] max-w-[320px] overflow-y-auto overscroll-contain rounded-2xl border border-navy/10 bg-white p-4 shadow-xl md:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"

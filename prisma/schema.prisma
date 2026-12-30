@@ -344,6 +344,9 @@ model PropertyMedia {
   isCover    Boolean   @default(false)
   mimeType   String?
   sizeBytes  Int?
+  // Video-specific fields
+  duration   Float?    // Duration in seconds
+  thumbnail  String?   // Storage key for video thumbnail
   createdAt  DateTime  @default(now())
   property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 

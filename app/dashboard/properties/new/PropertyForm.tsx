@@ -294,7 +294,8 @@ export function PropertyForm({
       }
 
       setProgress("Submitting...");
-      const done = await finalizeListing(created.propertyId, urls.items.map((i) => i.path));
+      const mediaItems = urls.items.map((item) => ({ path: item.path, kind: "IMAGE" as const }));
+      const done = await finalizeListing(created.propertyId, mediaItems);
       if (!done.ok) throw new Error(done.error);
       router.push("/dashboard/properties?submitted=1");
     } catch (err) {

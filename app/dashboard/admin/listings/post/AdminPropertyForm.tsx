@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { adminCreateProperty } from "../admin-actions";
+import { adminSaveListing } from "../admin-edit-actions";
 import { propertySchema, TRANSACTION_OPTIONS } from "@/lib/properties/schema";
 import { NIGERIAN_STATES } from "@/lib/nigeria";
 import { getLGAs, getCities } from "@/lib/nigeria-api";
@@ -10,7 +11,8 @@ import { compressImage } from "@/lib/verification/image";
 
 type Category = { id: string; name: string; group: string; hasRooms: boolean };
 type Amenity = { id: string; name: string };
-type Photo = { key: string; url: string; file: File };
+type Photo = { key: string; url: string; file: File; kind: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string };
+type ExistingMedia = { id: string; url: string; kind: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string };
 
 const input = "w-full rounded-xl border border-navy/15 bg-white px-4 py-3 text-navy placeholder:text-navy/40 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30";
 const GROUPS: Record<string, string> = { RESIDENTIAL: "Residential", COMMERCIAL: "Commercial", LAND: "Land" };
@@ -69,6 +71,11 @@ type Props = {
   amenities: Amenity[];
   maxPhotos: number;
   initial?: FormInitial;
+  initialCharges?: { label: string; amount: string }[];
+  initialAmenityIds?: string[];
+  existingPhotos?: ExistingMedia[];
+  propertyId?: string;
+  mode?: "create" | "admin-edit";
 };
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -90,14 +97,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function AdminPropertyForm({ categories, amenities, maxPhotos, initial }: Props) {
+export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, existingPhotos = [], propertyId, mode = "create" }: Props) {
   const router = useRouter();
   const [f, setF] = useState<FormInitial>(initial ?? EMPTY);
   const [charges, setCharges] = useState<{ label: string; amount: string }[]>(
     initial?.additionalCharges ?? [{ label: "", amount: "" }]
   );
   const [amenityIds, setAmenityIds] = useState<string[]>(initial?.amenityIds ?? []);
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [media, setMedia] = useState<Photo[]>([]);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,6 +113,20 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial }:
   const [cities, setCities] = useState<string[]>([]);
   const [loadingLgas, setLoadingLgas] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
+
+  // Initialize with existing media on mount
+  useEffect(() => {
+    if (existingPhotos.length > 0) {
+      setMedia(existingPhotos.map(m => ({
+        key: m.id,
+        url: m.url,
+        file: null as any, // Existing media doesn't have a File object
+        kind: m.kind,
+        duration: m.duration,
+        thumbnail: m.thumbnail,
+      })));
+    }
+  }, [existingPhotos]);
 
   useEffect(() => {
     if (f.state) {
@@ -146,26 +167,27 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial }:
     }));
   }
 
-  function addPhotos(list: FileList | null) {
+  function addMedia(list: FileList | null) {
     if (!list) return;
-    const room = Math.max(0, maxPhotos - photos.length);
-    const picked = Array.from(list).filter((x) => x.type.startsWith("image/"));
+    const room = Math.max(0, maxPhotos - media.length);
+    const picked = Array.from(list).filter((x) => x.type.startsWith("image/") || x.type.startsWith("video/"));
     const next: Photo[] = picked.slice(0, room).map((file) => ({
       key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       url: URL.createObjectURL(file),
       file,
+      kind: file.type.startsWith("video/") ? "VIDEO" : "IMAGE",
     }));
-    setPhotos((p) => [...p, ...next]);
-    setError(picked.length > room ? `You can have up to ${maxPhotos} photos.` : "");
+    setMedia((p) => [...p, ...next]);
+    setError(picked.length > room ? `You can have up to ${maxPhotos} media items.` : "");
   }
-  function removePhoto(i: number) {
-    setPhotos((p) => {
+  function removeMedia(i: number) {
+    setMedia((p) => {
       if (p[i].url.startsWith("blob:")) URL.revokeObjectURL(p[i].url);
       return p.filter((_, k) => k !== i);
     });
   }
   function move(i: number, d: number) {
-    setPhotos((p) => {
+    setMedia((p) => {
       const j = i + d;
       if (j < 0 || j >= p.length) return p;
       const c = [...p];
@@ -208,19 +230,45 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial }:
     setError("");
     const parsed = propertySchema.safeParse(buildPayload());
     if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Please check the form.");
-    if (photos.length < 1) return setError("Add at least one photo.");
+    if (media.length < 1) return setError("Add at least one photo or video.");
 
     setBusy(true);
     try {
-      setProgress("Preparing photos...");
-      const prepared: File[] = [];
-      for (const p of photos) prepared.push(await compressImage(p.file));
+      setProgress("Preparing media...");
+      const mediaItems: { file: File; existingId?: string; kind?: "IMAGE" | "VIDEO" }[] = [];
 
-      setProgress("Creating property...");
+      for (const m of media) {
+        if (m.file) {
+          // New file - compress if image
+          if (m.kind === "IMAGE" && m.file) {
+            mediaItems.push({ file: await compressImage(m.file), kind: m.kind });
+          } else if (m.kind === "VIDEO" && m.file) {
+            mediaItems.push({ file: m.file, kind: m.kind });
+          }
+        } else {
+          // Existing media - just pass the ID
+          mediaItems.push({ file: new File([], "placeholder"), existingId: m.key, kind: m.kind });
+        }
+      }
 
-      const result = await adminCreateProperty(parsed.data, photos);
+      setProgress(mode === "create" ? "Creating property..." : "Saving changes...");
 
-      if (!result.ok) throw new Error(result.error);
+      let result;
+      if (mode === "create") {
+        result = await adminCreateProperty(parsed.data, mediaItems);
+      } else if (propertyId) {
+        // Build order array for edit
+        const order: ({ existingId: string } | { path: string; kind?: "IMAGE" | "VIDEO"; duration?: number; thumbnail?: string })[] = media.map((m, i) => {
+          if (m.file) {
+            return { path: m.key, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
+          } else {
+            return { existingId: m.key };
+          }
+        });
+        result = await adminSaveListing(propertyId, parsed.data, order);
+      }
+
+      if (!result!.ok) throw new Error(result!.error);
 
       router.push("/dashboard/admin/listings?created=1");
     } catch (err) {
@@ -405,26 +453,39 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial }:
         </div>
       </Section>
 
-      <Section title={`Photos (up to ${maxPhotos})`}>
+      <Section title={`Media (up to ${maxPhotos} photos + videos)`}>
         <p className="text-sm text-ink/70">
-          The first photo is your cover. Use the arrows to reorder. Clear, bright photos get more enquiries.
+          The first item is your cover. Use the arrows to reorder. Add photos (JPG, PNG, WebP) or videos (MP4, WebM, MOV up to 100MB, 90s+).
         </p>
-        {photos.length < maxPhotos && (
-          <input type="file" accept="image/*" multiple className={input}
-            onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+        {media.length < maxPhotos && (
+          <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple className={input}
+            onChange={(e) => { addMedia(e.target.files); e.target.value = ""; }} />
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {photos.map((p, i) => (
-            <div key={p.key} className="relative overflow-hidden rounded-xl border border-navy/10 bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url} alt="" className="aspect-[4/3] w-full object-cover" />
+          {media.map((m, i) => (
+            <div key={m.key} className="relative overflow-hidden rounded-xl border border-navy/10 bg-white">
+              {m.kind === "VIDEO" ? (
+                <video
+                  src={m.url}
+                  className="aspect-[4/3] w-full object-cover"
+                  muted
+                  autoPlay
+                  playsInline
+                  loop
+                />
+              ) : (
+                <img src={m.url} alt="" className="aspect-[4/3] w-full object-cover" />
+              )}
               {i === 0 && (
                 <span className="absolute left-2 top-2 rounded-full bg-amber px-2 py-0.5 text-xs font-bold text-navy">Cover</span>
               )}
+              {m.kind === "VIDEO" && (
+                <span className="absolute right-2 top-2 rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white">VIDEO</span>
+              )}
               <div className="flex items-center justify-between gap-1 p-2 text-xs font-semibold text-navy">
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="px-2 disabled:opacity-30">&larr;</button>
-                <button type="button" onClick={() => removePhoto(i)} className="text-red-600">Remove</button>
-                <button type="button" onClick={() => move(i, 1)} disabled={i === photos.length - 1} className="px-2 disabled:opacity-30">&rarr;</button>
+                <button type="button" onClick={() => removeMedia(i)} className="text-red-600">Remove</button>
+                <button type="button" onClick={() => move(i, 1)} disabled={i === media.length - 1} className="px-2 disabled:opacity-30">&rarr;</button>
               </div>
             </div>
           ))}
