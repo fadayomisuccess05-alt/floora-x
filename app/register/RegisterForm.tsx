@@ -3,6 +3,7 @@
 import { useActionState, useState, useEffect } from "react";
 import { register } from "./actions";
 import { NIGERIAN_STATES } from "@/lib/nigeria";
+import { usePlaces } from "@/lib/places-hooks";
 import type { FormState } from "@/lib/auth/types";
 
 const roles = [
@@ -60,6 +61,9 @@ export function RegisterForm() {
   const [referralCode, setReferralCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const errs = state.fieldErrors;
+
+  // Location hook for states
+  const { states, loadingStates, statesError, refetchStates } = usePlaces({ autoFetchStates: true });
 
   // Capture referral code from URL on mount
   useEffect(() => {
@@ -124,12 +128,22 @@ export function RegisterForm() {
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="State" name="state" errors={errs}>
-          <select id="state" name="state" defaultValue="" className={input}>
+          <select
+            id="state"
+            name="state"
+            defaultValue=""
+            className={input}
+            disabled={loadingStates}
+          >
             <option value="" disabled>Select state</option>
-            {NIGERIAN_STATES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
+            {states.length > 0 ? (
+              states.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)
+            ) : (
+              NIGERIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)
+            )}
           </select>
+          {statesError && <p className="mt-1 text-xs text-red-600">{statesError}</p>}
+          {loadingStates && <p className="mt-1 text-xs text-ink/50">Loading states...</p>}
         </Field>
         <Field label="City" name="city" errors={errs}>
           <input id="city" name="city" autoComplete="address-level2" className={input} />

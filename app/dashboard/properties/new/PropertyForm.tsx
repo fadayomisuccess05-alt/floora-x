@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createListing, getPropertyUploadUrls, finalizeListing } from "../actions";
 import { getEditUploadUrls, saveListing } from "../edit-actions";
 import { propertySchema, TRANSACTION_OPTIONS } from "@/lib/properties/schema";
 import { NIGERIAN_STATES } from "@/lib/nigeria";
-import { getLGAs, getCities } from "@/lib/nigeria-api";
+import { useLocationSelectors } from "@/lib/places-hooks";
 import { compressImage } from "@/lib/verification/image";
 import { createClient } from "@/lib/supabase/client";
 
@@ -118,34 +118,22 @@ export function PropertyForm({
   const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const [lgas, setLgas] = useState<string[]>([]);
-  const [cities, setCities] = useState<string[]>([]);
-  const [loadingLgas, setLoadingLgas] = useState(false);
-  const [loadingCities, setLoadingCities] = useState(false);
+  // Location selectors using Toneflix Places API
+  const {
+    states,
+    loadingStates,
+    statesError,
+    refetchStates,
+    lgas,
+    loadingLgas,
+    lgasError,
+    handleStateChange,
+    cities,
+    loadingCities,
+    citiesError,
+    handleLGAChange,
+  } = useLocationSelectors();
 
-  useEffect(() => {
-    if (f.state) {
-      setLoadingLgas(true);
-      getLGAs(f.state).then((data) => {
-        setLgas(data);
-        setLoadingLgas(false);
-      });
-    } else {
-      setLgas([]);
-    }
-  }, [f.state]);
-
-  useEffect(() => {
-    if (f.state && f.lga) {
-      setLoadingCities(true);
-      getCities(f.state, f.lga).then((data) => {
-        setCities(data);
-        setLoadingCities(false);
-      });
-    } else {
-      setCities([]);
-    }
-  }, [f.state, f.lga]);
   const category = categories.find((c) => c.id === f.categoryId);
   const showRooms = category?.hasRooms ?? true;
   const isSale = f.transactionType === "FOR_SALE";
@@ -308,6 +296,26 @@ export function PropertyForm({
 
   const groups = ["RESIDENTIAL", "COMMERCIAL", "LAND"];
 
+  // Handle state change - clears LGA and city
+  const onStateChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    const stateName = e.target.value;
+    set("state", stateName);
+    set("lga", "");
+    set("city", "");
+    set("neighbourhood", "");
+    handleStateChange(stateName);
+  }, [handleStateChange]);
+
+  // Handle LGA change - clears city
+  const onLGAChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
+    const lgaName = e.target.value;
+    set("lga", lgaName);
+    set("city", "");
+    if (f.state && lgaName) {
+      handleLGAChange(f.state, lgaName);
+    }
+  }, [f.state, handleLGAChange]);
+
   return (
     <form onSubmit={submit} className="space-y-6">
       <Section title="Basics">
@@ -343,31 +351,60 @@ export function PropertyForm({
       <Section title="Location">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="State">
-            <select className={input} value={f.state} onChange={(e) => {
-              set("state", e.target.value);
-              set("lga", "");
-              set("city", "");
-              set("neighbourhood", "");
-            }}>
+            <select
+              className={input}
+              value={f.state}
+              onChange={onStateChange}
+              disabled={loadingStates}
+            >
               <option value="">Choose a state</option>
-              {NIGERIAN_STATES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+              {states.length > 0 ? (
+                states.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)
+              ) : (
+                NIGERIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)
+              )}
             </select>
+            {statesError && <p className="mt-1 text-xs text-red-600">{statesError}</p>}
+            {loadingStates && <p className="mt-1 text-xs text-ink/50">Loading states...</p>}
           </Field>
-          <Field label="Local Government Area (LGA)">
-            <select className={input} value={f.lga} onChange={(e) => {
-              set("lga", e.target.value);
-              set("city", "");
-            }} disabled={!f.state || loadingLgas}>
+          <Field label="Local Government Area (LGA)" hint={lgasError ? undefined : "Select from list or type manually"}>
+            <select
+              className={input}
+              value={f.lga}
+              onChange={onLGAChange}
+              disabled={!f.state || loadingLgas}
+            >
               <option value="">{loadingLgas ? "Loading LGAs..." : "Select LGA (optional)"}</option>
               {lgas.map((l) => (
-                <option key={l} value={l}>{l}</option>
+                <option key={l.id} value={l.name}>{l.name}</option>
               ))}
             </select>
+            {lgasError && <p className="mt-1 text-xs text-red-600">{lgasError}</p>}
+            {lgas.length === 0 && f.state && !loadingLgas && (
+              <p className="mt-1 text-xs text-ink/50">
+                No LGAs found for this state. You can type the LGA name manually.
+              </p>
+            )}
           </Field>
-          <Field label="City or Town">
-            <input className={input} value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Ikeja or Warri" />
+          <Field label="City or Town" hint={citiesError ? undefined : "Select from list or type manually"}>
+            <input
+              className={input}
+              value={f.city}
+              onChange={(e) => set("city", e.target.value)}
+              placeholder="e.g. Ikeja or Warri"
+              list={cities.length > 0 ? "city-suggestions" : undefined}
+            />
+            {cities.length > 0 && (
+              <datalist id="city-suggestions">
+                {cities.map((c) => <option key={c.id} value={c.name} />)}
+              </datalist>
+            )}
+            {citiesError && <p className="mt-1 text-xs text-red-600">{citiesError}</p>}
+            {cities.length === 0 && f.state && f.lga && !loadingCities && (
+              <p className="mt-1 text-xs text-ink/50">
+                No towns found for this LGA. You can type the town name manually.
+              </p>
+            )}
           </Field>
           <Field label="Neighbourhood (optional)">
             <input className={input} value={f.neighbourhood} onChange={(e) => set("neighbourhood", e.target.value)} placeholder="e.g. GRA or Lekki Phase 1" />
