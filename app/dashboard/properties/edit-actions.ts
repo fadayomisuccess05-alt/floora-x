@@ -15,7 +15,7 @@ const fail = (error: string): Fail => ({ ok: false, error });
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase free plan per-file cap)
 const MAX_VIDEOS = 3; // Max 3 videos per listing
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
 const EDITABLE = ["DRAFT", "PENDING_REVIEW", "PUBLISHED", "REJECTED"] as const;
@@ -64,7 +64,7 @@ export async function getEditUploadUrls(
         return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
       }
       if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
-        return fail("Each video must be under 100 MB.");
+        return fail("Each video must be under 50 MB.");
       }
     } else {
       if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
@@ -282,7 +282,7 @@ export async function saveListing(
             return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
           }
           if (size <= 0 || size > MAX_VIDEO_BYTES) {
-            return fail("Each video must be under 100 MB.");
+            return fail("Each video must be under 50 MB.");
           }
         } else {
           if (size <= 0 || size > MAX_IMAGE_BYTES) {

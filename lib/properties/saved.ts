@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { publicMediaUrl } from "@/lib/properties/media";
+import { mediaCoverUrl } from "@/lib/properties/media";
 import { verifiedMap } from "@/lib/properties/queries";
 import type { CardItem } from "@/lib/properties/format";
 
@@ -42,7 +42,7 @@ export async function getSavedCards(userId: string): Promise<CardItem[]> {
     bedrooms: r.bedrooms,
     bathrooms: r.bathrooms,
     sizeSqm: r.sizeSqm,
-    cover: r.media[0] ? publicMediaUrl(r.media[0].storageKey) : null,
+    cover: mediaCoverUrl(r.media[0]),
     idChecked: vmap.get(r.postedById)?.idChecked ?? false,
     addressVerified: vmap.get(r.postedById)?.addressVerified ?? false,
   }));

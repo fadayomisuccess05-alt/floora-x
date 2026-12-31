@@ -215,6 +215,89 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
     };
   }
 
+  // Grab a still frame from a video to use as its cover picture.
+  // Tries several moments and keeps the first one that is not black, because a
+  // frame drawn too early (or from a black intro) comes out as a black picture.
+  function makeVideoThumbnail(file: File): Promise<{ blob: Blob; duration: number } | null> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const v = document.createElement("video");
+      let done = false;
+      const finish = (r: { blob: Blob; duration: number } | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        URL.revokeObjectURL(url);
+        resolve(r);
+      };
+      const timer = setTimeout(() => finish(null), 20000);
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      v.onerror = () => finish(null);
+
+      // Wait until the browser has really painted the frame we seeked to
+      const frameReady = () =>
+        new Promise<void>((res) => {
+          const rvfc = (v as HTMLVideoElement & {
+            requestVideoFrameCallback?: (cb: () => void) => number;
+          }).requestVideoFrameCallback;
+          let called = false;
+          const go = () => { if (!called) { called = true; res(); } };
+          if (rvfc) {
+            rvfc.call(v, go);
+            // some browsers only deliver a frame callback while playing; nudge it
+            v.play().then(() => v.pause()).catch(() => {});
+          }
+          setTimeout(go, 400);
+        });
+
+      const seekTo = (t: number) =>
+        new Promise<void>((res) => {
+          const onSeeked = () => { v.removeEventListener("seeked", onSeeked); res(); };
+          v.addEventListener("seeked", onSeeked);
+          v.currentTime = t;
+        });
+
+      v.onloadeddata = async () => {
+        try {
+          const dur = v.duration && isFinite(v.duration) ? v.duration : 0;
+          const times = dur
+            ? [Math.min(1, dur / 2), dur * 0.1, dur * 0.25, dur * 0.5, dur * 0.75].filter((t) => t >= 0 && t < dur)
+            : [0];
+          const w = Math.min(960, v.videoWidth || 960);
+          const h = Math.round(w * ((v.videoHeight || 540) / (v.videoWidth || 960)));
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          if (!ctx) return finish(null);
+
+          let best: { blob: Blob; light: number } | null = null;
+          for (const t of times) {
+            await seekTo(t);
+            await frameReady();
+            ctx.drawImage(v, 0, 0, w, h);
+            // average brightness of a sample of pixels
+            const px = ctx.getImageData(0, 0, w, h).data;
+            let sum = 0, n = 0;
+            for (let i = 0; i < px.length; i += 4 * 97) { sum += px[i] + px[i + 1] + px[i + 2]; n += 3; }
+            const light = sum / Math.max(1, n);
+            const blob: Blob | null = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
+            if (!blob) continue;
+            if (!best || light > best.light) best = { blob, light };
+            if (light > 12) break; // clearly not black, good enough
+          }
+          finish(best ? { blob: best.blob, duration: Math.round(dur) } : null);
+        } catch {
+          finish(null);
+        }
+      };
+      v.src = url;
+      v.load();
+    });
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -225,7 +308,7 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
     setBusy(true);
     try {
       setProgress("Preparing media...");
-      const mediaItems: { file: File; existingId?: string; kind?: "IMAGE" | "VIDEO" }[] = [];
+      const mediaItems: { file: File; existingId?: string; kind?: "IMAGE" | "VIDEO"; thumbFile?: File; duration?: number }[] = [];
 
       for (const m of media) {
         if (m.file) {
@@ -233,7 +316,13 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
           if (m.kind === "IMAGE" && m.file) {
             mediaItems.push({ file: await compressImage(m.file), kind: m.kind });
           } else if (m.kind === "VIDEO" && m.file) {
-            mediaItems.push({ file: m.file, kind: m.kind });
+            const t = await makeVideoThumbnail(m.file);
+            mediaItems.push({
+              file: m.file,
+              kind: m.kind,
+              duration: t?.duration,
+              thumbFile: t ? new File([t.blob], "thumb.jpg", { type: "image/jpeg" }) : undefined,
+            });
           }
         } else {
           // Existing media - just pass the ID
@@ -253,30 +342,45 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
 
         // Get signed upload URLs for new files
         const newFiles = mediaItems.filter(m => m.file);
+        let uploadedPaths: string[] = [];
+        let thumbPaths: (string | undefined)[] = [];
         if (newFiles.length > 0) {
-          const urls = await adminGetUploadUrls(created.propertyId, newFiles.map(x => ({ mime: x.file.type, size: x.file.size })));
+          // Thumbnails are uploaded alongside the media, after it in the same list
+          const thumbSources = newFiles.filter((x) => x.thumbFile);
+          const allUploads = [...newFiles.map((x) => x.file), ...thumbSources.map((x) => x.thumbFile!)];
+          const urls = await adminGetUploadUrls(created.propertyId, allUploads.map((x) => ({ mime: x.type, size: x.size })));
           if (!urls.ok) throw new Error(urls.error);
 
           setProgress(`Uploading ${newFiles.length} file(s)...`);
           const supabase = createClient();
-          for (let i = 0; i < newFiles.length; i++) {
-            setProgress(`Uploading file ${i + 1} of ${newFiles.length}...`);
+          for (let i = 0; i < allUploads.length; i++) {
+            setProgress(`Uploading file ${i + 1} of ${allUploads.length}...`);
             const { error: upErr } = await supabase.storage
               .from(urls.bucket)
-              .uploadToSignedUrl(urls.items[i].path, urls.items[i].token, newFiles[i].file, {
-                contentType: newFiles[i].file.type,
+              .uploadToSignedUrl(urls.items[i].path, urls.items[i].token, allUploads[i], {
+                contentType: allUploads[i].type,
               });
-            if (upErr) throw new Error("A file failed to upload. Check your connection and try again.");
+            if (upErr) throw new Error(upErr.message || "A file failed to upload. Check your connection and try again.");
           }
+          uploadedPaths = urls.items.slice(0, newFiles.length).map((it) => it.path);
+          let t = newFiles.length;
+          thumbPaths = newFiles.map((x) => (x.thumbFile ? urls.items[t++].path : undefined));
         }
 
         setProgress("Finalizing listing...");
 
         // Build media items for finalize
-        const mediaItemsForFinalize = media.map((m, i) => {
+        let uploadIdx = 0;
+        const mediaItemsForFinalize = media.map((m) => {
           if (m.file) {
-            const ext = EXT[m.file.type] || m.file.type.split('/')[1] || "bin";
-            return { path: `${created.propertyId}/${m.key}.${ext}`, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
+            // Use the exact path the server issued for this file, not a client-made one
+            const idx = uploadIdx++;
+            return {
+              path: uploadedPaths[idx],
+              kind: m.kind,
+              duration: newFiles[idx]?.duration ?? m.duration,
+              thumbnail: thumbPaths[idx] ?? m.thumbnail,
+            };
           } else {
             return { path: m.key, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
           }
@@ -538,7 +642,7 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
 
       <Section title={`Media (up to ${maxPhotos} photos + videos)`}>
         <p className="text-sm text-ink/70">
-          The first item is your cover. Use the arrows to reorder. Add photos (JPG, PNG, WebP) or videos (MP4, WebM, MOV up to 100MB, 90s+).
+          The first item is your cover. Use the arrows to reorder. Add photos (JPG, PNG, WebP) or videos (MP4, WebM, MOV up to 50MB, 90s+).
         </p>
         {media.length < maxPhotos && (
           <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple className={input}

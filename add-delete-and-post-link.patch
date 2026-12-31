@@ -1,0 +1,206 @@
+diff --git a/app/dashboard/admin/listings/DeleteListingButton.tsx b/app/dashboard/admin/listings/DeleteListingButton.tsx
+new file mode 100644
+index 0000000..145d56f
+--- /dev/null
++++ b/app/dashboard/admin/listings/DeleteListingButton.tsx
+@@ -0,0 +1,62 @@
++"use client";
++
++import { useState, useTransition } from "react";
++import { useRouter } from "next/navigation";
++import { adminDeleteListing } from "./delete-actions";
++
++export function DeleteListingButton({ id, title }: { id: string; title: string }) {
++  const router = useRouter();
++  const [confirming, setConfirming] = useState(false);
++  const [error, setError] = useState("");
++  const [pending, start] = useTransition();
++
++  function run() {
++    setError("");
++    start(async () => {
++      const r = await adminDeleteListing(id);
++      if (!r.ok) {
++        setError(r.error);
++        setConfirming(false);
++        return;
++      }
++      router.refresh();
++    });
++  }
++
++  if (!confirming) {
++    return (
++      <span className="inline-flex flex-col">
++        <button
++          type="button"
++          onClick={() => { setError(""); setConfirming(true); }}
++          className="text-left text-xs font-semibold text-red-600 hover:underline"
++        >
++          Delete
++        </button>
++        {error && <span className="mt-1 max-w-md text-xs text-red-600">{error}</span>}
++      </span>
++    );
++  }
++
++  return (
++    <span className="inline-flex flex-wrap items-center gap-2 text-xs">
++      <span className="text-ink/75">Delete &ldquo;{title.length > 40 ? title.slice(0, 40) + "…" : title}&rdquo; permanently?</span>
++      <button
++        type="button"
++        onClick={run}
++        disabled={pending}
++        className="rounded-full bg-red-600 px-3 py-1 font-semibold text-white disabled:opacity-60"
++      >
++        {pending ? "Deleting..." : "Yes, delete"}
++      </button>
++      <button
++        type="button"
++        onClick={() => setConfirming(false)}
++        disabled={pending}
++        className="font-semibold text-ink/70 hover:underline"
++      >
++        Cancel
++      </button>
++    </span>
++  );
++}
+diff --git a/app/dashboard/admin/listings/delete-actions.ts b/app/dashboard/admin/listings/delete-actions.ts
+new file mode 100644
+index 0000000..7c9a24c
+--- /dev/null
++++ b/app/dashboard/admin/listings/delete-actions.ts
+@@ -0,0 +1,60 @@
++"use server";
++
++import { revalidatePath } from "next/cache";
++import { requireUser } from "@/lib/auth/server";
++import { db } from "@/lib/db";
++import { createAdminClient, PROPERTY_BUCKET } from "@/lib/supabase/admin";
++
++type Result = { ok: true } | { ok: false; error: string };
++
++// Permanently delete a listing (admin only): its photos/videos in storage,
++// its photo fingerprints, and the listing itself (media, favourites, enquiries,
++// inspections and offers go with it).
++export async function adminDeleteListing(id: string): Promise<Result> {
++  const admin = await requireUser(["ADMIN"]);
++
++  const p = await db.property.findUnique({
++    where: { id },
++    select: { id: true, title: true, listingStatus: true, postedById: true },
++  });
++  if (!p) return { ok: false, error: "Listing not found. It may already be deleted." };
++
++  // Money records must never be lost, so a listing with Floora-Trust activity stays.
++  const trustCount = await db.trustTransaction.count({ where: { propertyId: p.id } });
++  if (trustCount > 0) {
++    return {
++      ok: false,
++      error: "This listing has Floora-Trust transactions, so it can't be deleted. Suspend or archive it instead.",
++    };
++  }
++
++  // Remove every file in the listing's storage folder (photos, videos, thumbnails)
++  const storage = createAdminClient().storage.from(PROPERTY_BUCKET);
++  for (let round = 0; round < 10; round++) {
++    const { data: objects } = await storage.list(p.id, { limit: 100 });
++    if (!objects || objects.length === 0) break;
++    const { error } = await storage.remove(objects.map((o) => `${p.id}/${o.name}`));
++    if (error) return { ok: false, error: "Could not remove the listing's files. Please try again." };
++  }
++
++  await db.$transaction([
++    // Otherwise new uploads would be flagged as duplicates of photos that no longer exist
++    db.photoFingerprint.deleteMany({ where: { propertyId: p.id } }),
++    db.property.delete({ where: { id: p.id } }),
++    db.auditLog.create({
++      data: {
++        actorId: admin.id,
++        action: "PROPERTY_DELETED_BY_ADMIN",
++        entityType: "Property",
++        entityId: p.id,
++        previousValues: { status: p.listingStatus, title: p.title, postedById: p.postedById },
++      },
++    }),
++  ]);
++
++  revalidatePath("/dashboard/admin/listings");
++  revalidatePath("/dashboard/properties");
++  revalidatePath("/");
++  revalidatePath("/search");
++  return { ok: true };
++}
+diff --git a/app/dashboard/admin/listings/page.tsx b/app/dashboard/admin/listings/page.tsx
+index 6f5910b..65fb9a0 100644
+--- a/app/dashboard/admin/listings/page.tsx
++++ b/app/dashboard/admin/listings/page.tsx
+@@ -2,6 +2,7 @@ import Link from "next/link";
+ import { requireUser } from "@/lib/auth/server";
+ import { db } from "@/lib/db";
+ import { mediaCoverUrl } from "@/lib/properties/media";
++import { DeleteListingButton } from "./DeleteListingButton";
+ 
+ function waiting(from: Date) {
+   const hours = Math.floor((Date.now() - from.getTime()) / 3600000);
+@@ -33,7 +34,7 @@ export default async function ListingQueue() {
+       },
+     }),
+     db.property.findMany({
+-      where: { listingStatus: { in: ["PUBLISHED", "REJECTED", "SUSPENDED"] } },
++      where: { listingStatus: { not: "PENDING_REVIEW" } },
+       orderBy: { updatedAt: "desc" },
+       take: 50,
+       include: {
+@@ -46,11 +47,19 @@ export default async function ListingQueue() {
+ 
+   return (
+     <div className="space-y-6">
+-      <div>
+-        <h1 className="text-2xl font-bold md:text-3xl">Listing approvals</h1>
+-        <p className="mt-2 text-ink/75">
+-          {pendingItems.length === 0 ? "Nothing is waiting for review." : `${pendingItems.length} waiting. Oldest first.`}
+-        </p>
++      <div className="flex flex-wrap items-start justify-between gap-3">
++        <div>
++          <h1 className="text-2xl font-bold md:text-3xl">Listing approvals</h1>
++          <p className="mt-2 text-ink/75">
++            {pendingItems.length === 0 ? "Nothing is waiting for review." : `${pendingItems.length} waiting. Oldest first.`}
++          </p>
++        </div>
++        <Link
++          href="/dashboard/admin/listings/post"
++          className="shrink-0 rounded-full bg-teal px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
++        >
++          + Post property
++        </Link>
+       </div>
+ 
+       {pendingItems.length > 0 && (
+@@ -111,14 +120,17 @@ export default async function ListingQueue() {
+                   <p className="text-sm text-ink/70">
+                     By {p.postedBy.fullName} ({p.postedBy.accountType.toLowerCase()}) &middot; updated {waiting(p.updatedAt)}
+                   </p>
+-                  {p.postedBy.accountType === "ADMIN" && (
+-                    <Link
+-                      href={`/dashboard/admin/listings/${p.id}/edit`}
+-                      className="mt-1 inline-block text-xs font-semibold text-teal hover:underline"
+-                    >
+-                      Edit
+-                    </Link>
+-                  )}
++                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
++                    {p.postedBy.accountType === "ADMIN" && (
++                      <Link
++                        href={`/dashboard/admin/listings/${p.id}/edit`}
++                        className="text-xs font-semibold text-teal hover:underline"
++                      >
++                        Edit
++                      </Link>
++                    )}
++                    <DeleteListingButton id={p.id} title={p.title} />
++                  </div>
+                 </div>
+               </div>
+             );

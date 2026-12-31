@@ -1,0 +1,106 @@
+diff --git a/app/dashboard/admin/listings/post/AdminPropertyForm.tsx b/app/dashboard/admin/listings/post/AdminPropertyForm.tsx
+index d732ffe..eab1208 100644
+--- a/app/dashboard/admin/listings/post/AdminPropertyForm.tsx
++++ b/app/dashboard/admin/listings/post/AdminPropertyForm.tsx
+@@ -216,6 +216,8 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+   }
+ 
+   // Grab a still frame from a video to use as its cover picture.
++  // Tries several moments and keeps the first one that is not black, because a
++  // frame drawn too early (or from a black intro) comes out as a black picture.
+   function makeVideoThumbnail(file: File): Promise<{ blob: Blob; duration: number } | null> {
+     return new Promise((resolve) => {
+       const url = URL.createObjectURL(file);
+@@ -224,30 +226,75 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+       const finish = (r: { blob: Blob; duration: number } | null) => {
+         if (done) return;
+         done = true;
++        clearTimeout(timer);
+         URL.revokeObjectURL(url);
+         resolve(r);
+       };
+-      const timer = setTimeout(() => finish(null), 10000);
++      const timer = setTimeout(() => finish(null), 20000);
+       v.muted = true;
+       v.playsInline = true;
+-      v.preload = "metadata";
+-      v.onerror = () => { clearTimeout(timer); finish(null); };
+-      v.onloadedmetadata = () => {
+-        v.currentTime = Math.min(1, (v.duration || 2) / 2);
+-      };
+-      v.onseeked = () => {
+-        const w = Math.min(960, v.videoWidth || 960);
+-        const h = Math.round(w * ((v.videoHeight || 540) / (v.videoWidth || 960)));
+-        const c = document.createElement("canvas");
+-        c.width = w;
+-        c.height = h;
+-        c.getContext("2d")?.drawImage(v, 0, 0, w, h);
+-        c.toBlob((b) => {
+-          clearTimeout(timer);
+-          finish(b ? { blob: b, duration: Math.round(v.duration || 0) } : null);
+-        }, "image/jpeg", 0.8);
++      v.preload = "auto";
++      v.onerror = () => finish(null);
++
++      // Wait until the browser has really painted the frame we seeked to
++      const frameReady = () =>
++        new Promise<void>((res) => {
++          const rvfc = (v as HTMLVideoElement & {
++            requestVideoFrameCallback?: (cb: () => void) => number;
++          }).requestVideoFrameCallback;
++          let called = false;
++          const go = () => { if (!called) { called = true; res(); } };
++          if (rvfc) {
++            rvfc.call(v, go);
++            // some browsers only deliver a frame callback while playing; nudge it
++            v.play().then(() => v.pause()).catch(() => {});
++          }
++          setTimeout(go, 400);
++        });
++
++      const seekTo = (t: number) =>
++        new Promise<void>((res) => {
++          const onSeeked = () => { v.removeEventListener("seeked", onSeeked); res(); };
++          v.addEventListener("seeked", onSeeked);
++          v.currentTime = t;
++        });
++
++      v.onloadeddata = async () => {
++        try {
++          const dur = v.duration && isFinite(v.duration) ? v.duration : 0;
++          const times = dur
++            ? [Math.min(1, dur / 2), dur * 0.1, dur * 0.25, dur * 0.5, dur * 0.75].filter((t) => t >= 0 && t < dur)
++            : [0];
++          const w = Math.min(960, v.videoWidth || 960);
++          const h = Math.round(w * ((v.videoHeight || 540) / (v.videoWidth || 960)));
++          const c = document.createElement("canvas");
++          c.width = w;
++          c.height = h;
++          const ctx = c.getContext("2d", { willReadFrequently: true });
++          if (!ctx) return finish(null);
++
++          let best: { blob: Blob; light: number } | null = null;
++          for (const t of times) {
++            await seekTo(t);
++            await frameReady();
++            ctx.drawImage(v, 0, 0, w, h);
++            // average brightness of a sample of pixels
++            const px = ctx.getImageData(0, 0, w, h).data;
++            let sum = 0, n = 0;
++            for (let i = 0; i < px.length; i += 4 * 97) { sum += px[i] + px[i + 1] + px[i + 2]; n += 3; }
++            const light = sum / Math.max(1, n);
++            const blob: Blob | null = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.8));
++            if (!blob) continue;
++            if (!best || light > best.light) best = { blob, light };
++            if (light > 12) break; // clearly not black, good enough
++          }
++          finish(best ? { blob: best.blob, duration: Math.round(dur) } : null);
++        } catch {
++          finish(null);
++        }
+       };
+       v.src = url;
++      v.load();
+     });
+   }
+ 

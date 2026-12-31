@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
-import { publicMediaUrl } from "@/lib/properties/media";
+import { mediaCoverUrl } from "@/lib/properties/media";
 import { ListingActions } from "./ListingActions";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -86,7 +86,7 @@ export default async function MyProperties({
             !!p.expiresAt &&
             p.expiresAt < now;
           const s = expired ? STATUS.EXPIRED : STATUS[p.listingStatus];
-          const cover = p.media[0];
+          const cover = mediaCoverUrl(p.media[0]);
           return (
             <div
               key={p.id}
@@ -95,7 +95,7 @@ export default async function MyProperties({
               {cover ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={publicMediaUrl(cover.storageKey)}
+                  src={cover}
                   alt=""
                   className="h-24 w-32 shrink-0 rounded-xl object-cover"
                 />

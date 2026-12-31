@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/server";
 import { db } from "@/lib/db";
-import { publicMediaUrl } from "@/lib/properties/media";
+import { mediaCoverUrl } from "@/lib/properties/media";
+import { DeleteListingButton } from "./DeleteListingButton";
 
 function waiting(from: Date) {
   const hours = Math.floor((Date.now() - from.getTime()) / 3600000);
@@ -33,7 +34,7 @@ export default async function ListingQueue() {
       },
     }),
     db.property.findMany({
-      where: { listingStatus: { in: ["PUBLISHED", "REJECTED", "SUSPENDED"] } },
+      where: { listingStatus: { not: "PENDING_REVIEW" } },
       orderBy: { updatedAt: "desc" },
       take: 50,
       include: {
@@ -46,11 +47,19 @@ export default async function ListingQueue() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold md:text-3xl">Listing approvals</h1>
-        <p className="mt-2 text-ink/75">
-          {pendingItems.length === 0 ? "Nothing is waiting for review." : `${pendingItems.length} waiting. Oldest first.`}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold md:text-3xl">Listing approvals</h1>
+          <p className="mt-2 text-ink/75">
+            {pendingItems.length === 0 ? "Nothing is waiting for review." : `${pendingItems.length} waiting. Oldest first.`}
+          </p>
+        </div>
+        <Link
+          href="/dashboard/admin/listings/post"
+          className="shrink-0 rounded-full bg-teal px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+        >
+          + Post property
+        </Link>
       </div>
 
       {pendingItems.length > 0 && (
@@ -62,9 +71,9 @@ export default async function ListingQueue() {
               href={`/dashboard/admin/listings/${p.id}`}
               className="flex gap-4 rounded-2xl border border-navy/10 bg-white p-4 transition hover:border-teal"
             >
-              {p.media[0] ? (
+              {mediaCoverUrl(p.media[0]) ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={publicMediaUrl(p.media[0].storageKey)} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
+                <img src={mediaCoverUrl(p.media[0])!} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
               ) : (
                 <div className="h-20 w-28 shrink-0 rounded-xl bg-mist" />
               )}
@@ -92,9 +101,9 @@ export default async function ListingQueue() {
                 key={p.id}
                 className="flex gap-4 rounded-2xl border border-navy/10 bg-white p-4 transition hover:border-teal"
               >
-                {p.media[0] ? (
+                {mediaCoverUrl(p.media[0]) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={publicMediaUrl(p.media[0].storageKey)} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
+                  <img src={mediaCoverUrl(p.media[0])!} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
                 ) : (
                   <div className="h-20 w-28 shrink-0 rounded-xl bg-mist" />
                 )}
@@ -111,14 +120,17 @@ export default async function ListingQueue() {
                   <p className="text-sm text-ink/70">
                     By {p.postedBy.fullName} ({p.postedBy.accountType.toLowerCase()}) &middot; updated {waiting(p.updatedAt)}
                   </p>
-                  {p.postedBy.accountType === "ADMIN" && (
-                    <Link
-                      href={`/dashboard/admin/listings/${p.id}/edit`}
-                      className="mt-1 inline-block text-xs font-semibold text-teal hover:underline"
-                    >
-                      Edit
-                    </Link>
-                  )}
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {p.postedBy.accountType === "ADMIN" && (
+                      <Link
+                        href={`/dashboard/admin/listings/${p.id}/edit`}
+                        className="text-xs font-semibold text-teal hover:underline"
+                      >
+                        Edit
+                      </Link>
+                    )}
+                    <DeleteListingButton id={p.id} title={p.title} />
+                  </div>
                 </div>
               </div>
             );

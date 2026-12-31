@@ -1,0 +1,412 @@
+diff --git a/app/dashboard/admin/listings/admin-actions.ts b/app/dashboard/admin/listings/admin-actions.ts
+index 8bf92e6..f39ade6 100644
+--- a/app/dashboard/admin/listings/admin-actions.ts
++++ b/app/dashboard/admin/listings/admin-actions.ts
+@@ -18,7 +18,7 @@ const fail = (error: string): Fail => ({ ok: false, error });
+ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+ const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
++const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase free plan per-file cap)
+ const MIN_VIDEO_DURATION = 90; // 1 minute 30 seconds in seconds
+ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+ 
+@@ -131,7 +131,7 @@ export async function adminFinalizeListing(
+         return fail("Maximum 3 videos allowed per listing.");
+       }
+       if (size <= 0 || size > MAX_VIDEO_BYTES) {
+-        return fail("Each video must be under 100 MB.");
++        return fail("Each video must be under 50 MB.");
+       }
+     } else {
+       if (size <= 0 || size > MAX_IMAGE_BYTES) {
+@@ -204,7 +204,12 @@ export async function adminFinalizeListing(
+       });
+       imageStorageKeys.push(path);
+     } else {
+-      // Video - just add to rows
++      // Video - accept the thumbnail only if it is a real file in this listing's folder
++      let thumb: string | undefined;
++      if (item.thumbnail && item.thumbnail.startsWith(`${p.id}/`)) {
++        const tName = item.thumbnail.slice(p.id.length + 1);
++        if (!tName.includes("/") && byName.has(tName)) thumb = item.thumbnail;
++      }
+       rows.push({
+         propertyId: p.id,
+         kind: "VIDEO" as const,
+@@ -214,7 +219,7 @@ export async function adminFinalizeListing(
+         mimeType: mime,
+         sizeBytes: size,
+         duration: item.duration,
+-        thumbnail: item.thumbnail,
++        thumbnail: thumb,
+       });
+     }
+   }
+@@ -305,7 +310,7 @@ export async function adminGetUploadUrls(
+         return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+       }
+       if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
+-        return fail("Each video must be under 100 MB.");
++        return fail("Each video must be under 50 MB.");
+       }
+     } else {
+       if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
+diff --git a/app/dashboard/admin/listings/admin-edit-actions.ts b/app/dashboard/admin/listings/admin-edit-actions.ts
+index d29b5b0..2e73347 100644
+--- a/app/dashboard/admin/listings/admin-edit-actions.ts
++++ b/app/dashboard/admin/listings/admin-edit-actions.ts
+@@ -15,7 +15,7 @@ const fail = (error: string): Fail => ({ ok: false, error });
+ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+ const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
++const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase free plan per-file cap)
+ const MAX_VIDEOS = 3;
+ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+ 
+@@ -52,7 +52,7 @@ export async function adminGetEditUploadUrls(
+         return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+       }
+       if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
+-        return fail("Each video must be under 100 MB.");
++        return fail("Each video must be under 50 MB.");
+       }
+     } else {
+       if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
+@@ -156,7 +156,7 @@ export async function adminSaveListing(
+             return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+           }
+           if (size <= 0 || size > MAX_VIDEO_BYTES) {
+-            return fail("Each video must be under 100 MB.");
++            return fail("Each video must be under 50 MB.");
+           }
+         } else {
+           if (size <= 0 || size > MAX_IMAGE_BYTES) {
+diff --git a/app/dashboard/admin/listings/page.tsx b/app/dashboard/admin/listings/page.tsx
+index 2483d9a..6f5910b 100644
+--- a/app/dashboard/admin/listings/page.tsx
++++ b/app/dashboard/admin/listings/page.tsx
+@@ -1,7 +1,7 @@
+ import Link from "next/link";
+ import { requireUser } from "@/lib/auth/server";
+ import { db } from "@/lib/db";
+-import { publicMediaUrl } from "@/lib/properties/media";
++import { mediaCoverUrl } from "@/lib/properties/media";
+ 
+ function waiting(from: Date) {
+   const hours = Math.floor((Date.now() - from.getTime()) / 3600000);
+@@ -62,9 +62,9 @@ export default async function ListingQueue() {
+               href={`/dashboard/admin/listings/${p.id}`}
+               className="flex gap-4 rounded-2xl border border-navy/10 bg-white p-4 transition hover:border-teal"
+             >
+-              {p.media[0] ? (
++              {mediaCoverUrl(p.media[0]) ? (
+                 // eslint-disable-next-line @next/next/no-img-element
+-                <img src={publicMediaUrl(p.media[0].storageKey)} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
++                <img src={mediaCoverUrl(p.media[0])!} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
+               ) : (
+                 <div className="h-20 w-28 shrink-0 rounded-xl bg-mist" />
+               )}
+@@ -92,9 +92,9 @@ export default async function ListingQueue() {
+                 key={p.id}
+                 className="flex gap-4 rounded-2xl border border-navy/10 bg-white p-4 transition hover:border-teal"
+               >
+-                {p.media[0] ? (
++                {mediaCoverUrl(p.media[0]) ? (
+                   // eslint-disable-next-line @next/next/no-img-element
+-                  <img src={publicMediaUrl(p.media[0].storageKey)} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
++                  <img src={mediaCoverUrl(p.media[0])!} alt="" className="h-20 w-28 shrink-0 rounded-xl object-cover" />
+                 ) : (
+                   <div className="h-20 w-28 shrink-0 rounded-xl bg-mist" />
+                 )}
+diff --git a/app/dashboard/admin/listings/post/AdminPropertyForm.tsx b/app/dashboard/admin/listings/post/AdminPropertyForm.tsx
+index 5792f61..d732ffe 100644
+--- a/app/dashboard/admin/listings/post/AdminPropertyForm.tsx
++++ b/app/dashboard/admin/listings/post/AdminPropertyForm.tsx
+@@ -215,6 +215,42 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+     };
+   }
+ 
++  // Grab a still frame from a video to use as its cover picture.
++  function makeVideoThumbnail(file: File): Promise<{ blob: Blob; duration: number } | null> {
++    return new Promise((resolve) => {
++      const url = URL.createObjectURL(file);
++      const v = document.createElement("video");
++      let done = false;
++      const finish = (r: { blob: Blob; duration: number } | null) => {
++        if (done) return;
++        done = true;
++        URL.revokeObjectURL(url);
++        resolve(r);
++      };
++      const timer = setTimeout(() => finish(null), 10000);
++      v.muted = true;
++      v.playsInline = true;
++      v.preload = "metadata";
++      v.onerror = () => { clearTimeout(timer); finish(null); };
++      v.onloadedmetadata = () => {
++        v.currentTime = Math.min(1, (v.duration || 2) / 2);
++      };
++      v.onseeked = () => {
++        const w = Math.min(960, v.videoWidth || 960);
++        const h = Math.round(w * ((v.videoHeight || 540) / (v.videoWidth || 960)));
++        const c = document.createElement("canvas");
++        c.width = w;
++        c.height = h;
++        c.getContext("2d")?.drawImage(v, 0, 0, w, h);
++        c.toBlob((b) => {
++          clearTimeout(timer);
++          finish(b ? { blob: b, duration: Math.round(v.duration || 0) } : null);
++        }, "image/jpeg", 0.8);
++      };
++      v.src = url;
++    });
++  }
++
+   async function submit(e: React.FormEvent) {
+     e.preventDefault();
+     setError("");
+@@ -225,7 +261,7 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+     setBusy(true);
+     try {
+       setProgress("Preparing media...");
+-      const mediaItems: { file: File; existingId?: string; kind?: "IMAGE" | "VIDEO" }[] = [];
++      const mediaItems: { file: File; existingId?: string; kind?: "IMAGE" | "VIDEO"; thumbFile?: File; duration?: number }[] = [];
+ 
+       for (const m of media) {
+         if (m.file) {
+@@ -233,7 +269,13 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+           if (m.kind === "IMAGE" && m.file) {
+             mediaItems.push({ file: await compressImage(m.file), kind: m.kind });
+           } else if (m.kind === "VIDEO" && m.file) {
+-            mediaItems.push({ file: m.file, kind: m.kind });
++            const t = await makeVideoThumbnail(m.file);
++            mediaItems.push({
++              file: m.file,
++              kind: m.kind,
++              duration: t?.duration,
++              thumbFile: t ? new File([t.blob], "thumb.jpg", { type: "image/jpeg" }) : undefined,
++            });
+           }
+         } else {
+           // Existing media - just pass the ID
+@@ -253,30 +295,45 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+ 
+         // Get signed upload URLs for new files
+         const newFiles = mediaItems.filter(m => m.file);
++        let uploadedPaths: string[] = [];
++        let thumbPaths: (string | undefined)[] = [];
+         if (newFiles.length > 0) {
+-          const urls = await adminGetUploadUrls(created.propertyId, newFiles.map(x => ({ mime: x.file.type, size: x.file.size })));
++          // Thumbnails are uploaded alongside the media, after it in the same list
++          const thumbSources = newFiles.filter((x) => x.thumbFile);
++          const allUploads = [...newFiles.map((x) => x.file), ...thumbSources.map((x) => x.thumbFile!)];
++          const urls = await adminGetUploadUrls(created.propertyId, allUploads.map((x) => ({ mime: x.type, size: x.size })));
+           if (!urls.ok) throw new Error(urls.error);
+ 
+           setProgress(`Uploading ${newFiles.length} file(s)...`);
+           const supabase = createClient();
+-          for (let i = 0; i < newFiles.length; i++) {
+-            setProgress(`Uploading file ${i + 1} of ${newFiles.length}...`);
++          for (let i = 0; i < allUploads.length; i++) {
++            setProgress(`Uploading file ${i + 1} of ${allUploads.length}...`);
+             const { error: upErr } = await supabase.storage
+               .from(urls.bucket)
+-              .uploadToSignedUrl(urls.items[i].path, urls.items[i].token, newFiles[i].file, {
+-                contentType: newFiles[i].file.type,
++              .uploadToSignedUrl(urls.items[i].path, urls.items[i].token, allUploads[i], {
++                contentType: allUploads[i].type,
+               });
+-            if (upErr) throw new Error("A file failed to upload. Check your connection and try again.");
++            if (upErr) throw new Error(upErr.message || "A file failed to upload. Check your connection and try again.");
+           }
++          uploadedPaths = urls.items.slice(0, newFiles.length).map((it) => it.path);
++          let t = newFiles.length;
++          thumbPaths = newFiles.map((x) => (x.thumbFile ? urls.items[t++].path : undefined));
+         }
+ 
+         setProgress("Finalizing listing...");
+ 
+         // Build media items for finalize
+-        const mediaItemsForFinalize = media.map((m, i) => {
++        let uploadIdx = 0;
++        const mediaItemsForFinalize = media.map((m) => {
+           if (m.file) {
+-            const ext = EXT[m.file.type] || m.file.type.split('/')[1] || "bin";
+-            return { path: `${created.propertyId}/${m.key}.${ext}`, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
++            // Use the exact path the server issued for this file, not a client-made one
++            const idx = uploadIdx++;
++            return {
++              path: uploadedPaths[idx],
++              kind: m.kind,
++              duration: newFiles[idx]?.duration ?? m.duration,
++              thumbnail: thumbPaths[idx] ?? m.thumbnail,
++            };
+           } else {
+             return { path: m.key, kind: m.kind, duration: m.duration, thumbnail: m.thumbnail };
+           }
+@@ -538,7 +595,7 @@ export function AdminPropertyForm({ categories, amenities, maxPhotos, initial, e
+ 
+       <Section title={`Media (up to ${maxPhotos} photos + videos)`}>
+         <p className="text-sm text-ink/70">
+-          The first item is your cover. Use the arrows to reorder. Add photos (JPG, PNG, WebP) or videos (MP4, WebM, MOV up to 100MB, 90s+).
++          The first item is your cover. Use the arrows to reorder. Add photos (JPG, PNG, WebP) or videos (MP4, WebM, MOV up to 50MB, 90s+).
+         </p>
+         {media.length < maxPhotos && (
+           <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple className={input}
+diff --git a/app/dashboard/properties/actions.ts b/app/dashboard/properties/actions.ts
+index 849f94f..46fc997 100644
+--- a/app/dashboard/properties/actions.ts
++++ b/app/dashboard/properties/actions.ts
+@@ -16,7 +16,7 @@ const fail = (error: string): Fail => ({ ok: false, error });
+ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+ const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
++const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase free plan per-file cap)
+ const MIN_VIDEO_DURATION = 90; // 1 minute 30 seconds in seconds
+ const MAX_VIDEOS = 3; // Max 3 videos per listing
+ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+@@ -151,7 +151,7 @@ export async function getPropertyUploadUrls(
+         return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+       }
+       if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
+-        return fail("Each video must be under 100 MB.");
++        return fail("Each video must be under 50 MB.");
+       }
+     } else {
+       if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
+@@ -233,7 +233,7 @@ export async function finalizeListing(
+         return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+       }
+       if (size <= 0 || size > MAX_VIDEO_BYTES) {
+-        return fail("Each video must be under 100 MB.");
++        return fail("Each video must be under 50 MB.");
+       }
+     } else {
+       if (size <= 0 || size > MAX_IMAGE_BYTES) {
+diff --git a/app/dashboard/properties/edit-actions.ts b/app/dashboard/properties/edit-actions.ts
+index 1e5ff7b..50db158 100644
+--- a/app/dashboard/properties/edit-actions.ts
++++ b/app/dashboard/properties/edit-actions.ts
+@@ -15,7 +15,7 @@ const fail = (error: string): Fail => ({ ok: false, error });
+ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+ const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+-const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
++const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB (Supabase free plan per-file cap)
+ const MAX_VIDEOS = 3; // Max 3 videos per listing
+ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+ const EDITABLE = ["DRAFT", "PENDING_REVIEW", "PUBLISHED", "REJECTED"] as const;
+@@ -64,7 +64,7 @@ export async function getEditUploadUrls(
+         return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+       }
+       if (f.size <= 0 || f.size > MAX_VIDEO_BYTES) {
+-        return fail("Each video must be under 100 MB.");
++        return fail("Each video must be under 50 MB.");
+       }
+     } else {
+       if (f.size <= 0 || f.size > MAX_IMAGE_BYTES) {
+@@ -282,7 +282,7 @@ export async function saveListing(
+             return fail(`Maximum ${MAX_VIDEOS} videos allowed per listing.`);
+           }
+           if (size <= 0 || size > MAX_VIDEO_BYTES) {
+-            return fail("Each video must be under 100 MB.");
++            return fail("Each video must be under 50 MB.");
+           }
+         } else {
+           if (size <= 0 || size > MAX_IMAGE_BYTES) {
+diff --git a/app/dashboard/properties/page.tsx b/app/dashboard/properties/page.tsx
+index a2dcda6..8ebff53 100644
+--- a/app/dashboard/properties/page.tsx
++++ b/app/dashboard/properties/page.tsx
+@@ -1,7 +1,7 @@
+ import Link from "next/link";
+ import { requireUser } from "@/lib/auth/server";
+ import { db } from "@/lib/db";
+-import { publicMediaUrl } from "@/lib/properties/media";
++import { mediaCoverUrl } from "@/lib/properties/media";
+ import { ListingActions } from "./ListingActions";
+ 
+ const STATUS: Record<string, { label: string; cls: string }> = {
+@@ -86,7 +86,7 @@ export default async function MyProperties({
+             !!p.expiresAt &&
+             p.expiresAt < now;
+           const s = expired ? STATUS.EXPIRED : STATUS[p.listingStatus];
+-          const cover = p.media[0];
++          const cover = mediaCoverUrl(p.media[0]);
+           return (
+             <div
+               key={p.id}
+@@ -95,7 +95,7 @@ export default async function MyProperties({
+               {cover ? (
+                 // eslint-disable-next-line @next/next/no-img-element
+                 <img
+-                  src={publicMediaUrl(cover.storageKey)}
++                  src={cover}
+                   alt=""
+                   className="h-24 w-32 shrink-0 rounded-xl object-cover"
+                 />
+diff --git a/lib/properties/media.ts b/lib/properties/media.ts
+index 352022d..eaadf34 100644
+--- a/lib/properties/media.ts
++++ b/lib/properties/media.ts
+@@ -1,4 +1,13 @@
+ // Property photos live in a public bucket, so their address can be built directly.
+ export function publicMediaUrl(key: string) {
+   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/property-media/${key}`;
+-}
+\ No newline at end of file
++}
++// Address of the picture to show for a listing's cover item.
++// A video cannot be shown inside <img>, so use its thumbnail; null if it has none.
++export function mediaCoverUrl(
++  m?: { kind: string; storageKey: string; thumbnail?: string | null } | null
++): string | null {
++  if (!m) return null;
++  if (m.kind === "VIDEO") return m.thumbnail ? publicMediaUrl(m.thumbnail) : null;
++  return publicMediaUrl(m.storageKey);
++}
+diff --git a/lib/properties/queries.ts b/lib/properties/queries.ts
+index 287d23e..cd9dbe0 100644
+--- a/lib/properties/queries.ts
++++ b/lib/properties/queries.ts
+@@ -1,6 +1,6 @@
+ import "server-only";
+ import { db } from "@/lib/db";
+-import { publicMediaUrl } from "@/lib/properties/media";
++import { mediaCoverUrl } from "@/lib/properties/media";
+ import type { CardItem } from "@/lib/properties/format";
+ 
+ type Where = NonNullable<
+@@ -159,7 +159,7 @@ export async function searchProperties(
+     bedrooms: r.bedrooms,
+     bathrooms: r.bathrooms,
+     sizeSqm: r.sizeSqm,
+-    cover: r.media[0] ? publicMediaUrl(r.media[0].storageKey) : null,
++    cover: mediaCoverUrl(r.media[0]),
+     idChecked: vmap.get(r.postedById)?.idChecked ?? false,
+     addressVerified: vmap.get(r.postedById)?.addressVerified ?? false,
+   }));
+diff --git a/lib/properties/saved.ts b/lib/properties/saved.ts
+index 2c0c3c9..c77eef4 100644
+--- a/lib/properties/saved.ts
++++ b/lib/properties/saved.ts
+@@ -1,6 +1,6 @@
+ import "server-only";
+ import { db } from "@/lib/db";
+-import { publicMediaUrl } from "@/lib/properties/media";
++import { mediaCoverUrl } from "@/lib/properties/media";
+ import { verifiedMap } from "@/lib/properties/queries";
+ import type { CardItem } from "@/lib/properties/format";
+ 
+@@ -42,7 +42,7 @@ export async function getSavedCards(userId: string): Promise<CardItem[]> {
+     bedrooms: r.bedrooms,
+     bathrooms: r.bathrooms,
+     sizeSqm: r.sizeSqm,
+-    cover: r.media[0] ? publicMediaUrl(r.media[0].storageKey) : null,
++    cover: mediaCoverUrl(r.media[0]),
+     idChecked: vmap.get(r.postedById)?.idChecked ?? false,
+     addressVerified: vmap.get(r.postedById)?.addressVerified ?? false,
+   }));
